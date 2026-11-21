@@ -8,10 +8,13 @@
     "android:release": "cd android && ./gradlew assembleRelease",
     "android:production": "react-native run-android --mode=release",
     "android:clean": "cd android && ./gradlew clean",
+    "android:build:debug": "cd android && ./gradlew assembleDebug --no-daemon",
     "ios": "react-native run-ios",
     "lint": "eslint .",
     "start": "react-native start",
-    "test": "jest"
+    "test": "jest",
+    "test:ci": "jest --ci --watchAll=false",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@d11/react-native-fast-image": "^8.13.0",

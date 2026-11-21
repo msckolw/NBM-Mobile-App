@@ -1,11 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, FlatList, TouchableOpacity, Text, StyleSheet } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, FlatList, Text, StyleSheet } from 'react-native';
 import NewsCard from '../components/NewsCard';
 import {useTheme} from '../../../context/ThemeContext';
 import TopicTabs from '../components/TopicTabs';
 import { useNavigation } from '@react-navigation/native';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import useNews, { NewsError } from '../hooks/useNews';
 import SkeletonCard from '../components/SkeletonCard';
 import { logEvent } from '../../../services/monitoring/analytics';
@@ -14,6 +13,7 @@ import { devLog } from "../../../utils/devLog";
 import FastImage from '@d11/react-native-fast-image';
 import ConfirmationModal from '../../../components/common/ConfirmationModal';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import type {AppNavigationProp} from '../../../types/navigation';
 
 
 
@@ -66,19 +66,16 @@ const Home = () => {
     ).toFixed(0)}ms`,
   );
   // const insets = useSafeAreaInsets();
-  const {theme, isThemeReady} = useTheme();
-  const insets = useSafeAreaInsets();
+  const {theme} = useTheme();
+  const isDark = theme === 'dark';
   const [selectedTopic, setSelectedTopic] = useState('All');
-  const firstArticleRendered = useRef(false);
   const [showNetworkModal, setShowNetworkModal] = useState(false);
   const [modalError, setModalError] = useState<NewsError | null>(null);
 
-  const navigation = useNavigation();
+  const navigation = useNavigation<AppNavigationProp>();
   const {
     loading,
-    loadingMore,
     articles,
-    totalPages,
     error,
     refreshing,
     onRefresh,
@@ -154,9 +151,7 @@ const Home = () => {
 
   const handleSourcesPress = useCallback(
     (id: string) => {
-      navigation.navigate('Sources' as never, {
-        id,
-      } as never);
+      navigation.navigate('Sources', {id});
     },
     [navigation],
   );
@@ -292,25 +287,25 @@ const Home = () => {
         <Ionicons
           name="newspaper-outline"
           size={40}
-          color={theme.textSecondary}
+          color={isDark ? '#AAAAAA' : '#666666'}
           accessibilityElementsHidden
         />
   
-        <Text style={[styles.emptyTitle, {color: theme.text}]}>
+        <Text style={[styles.emptyTitle, {color: isDark ? '#FFFFFF' : '#111111'}]}>
           No stories yet
         </Text>
   
         <Text
           style={[
             styles.emptyDescription,
-            {color: theme.textSecondary},
+            {color: isDark ? '#AAAAAA' : '#666666'},
           ]}
         >
           There are no articles in this category right now.
           Explore another topic to discover more stories.
         </Text>
       </View>
-    ) : null
+    ) : undefined
   }
   
 />

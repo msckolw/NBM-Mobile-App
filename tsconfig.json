@@ -11,15 +11,6 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "strict": true,
-    "forceConsistentCasingInFileNames": true,
-    "baseUrl": "./src",
-    "paths": {
-      "@api/*": ["api/*"],
-      "@components/*": ["components/*"],
-      "@screens/*": ["screens/*"],
-      "@store/*": ["store/*"],
-      "@utils/*": ["utils/*"],
-      "@hooks/*": ["hooks/*"]
-    }
+    "forceConsistentCasingInFileNames": true
   }
 }

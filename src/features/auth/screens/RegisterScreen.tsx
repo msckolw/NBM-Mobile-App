@@ -8,6 +8,13 @@ import { devLog } from "../../../utils/devLog";
 import {useDispatch} from 'react-redux';
 import type {AppDispatch} from '../../../store';
 import {setAuth} from '../store/authslice';
+import type {RootStackScreenProps} from '../../../types/navigation';
+
+type RegisterFormValues = {
+  name: string;
+  email: string;
+  password: string;
+};
 
 
 
@@ -17,32 +24,32 @@ const schema = yup.object({
   password: yup.string().min(6, "Min 6 chars").required("Password required"),
 });
 
-export default function RegisterScreen({ navigation }) {
+export default function RegisterScreen({
+  navigation,
+}: RootStackScreenProps<'RegisterScreen'>) {
   const dispatch = useDispatch<AppDispatch>();
 
   const {
     control,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm({
+  } = useForm<RegisterFormValues>({
     resolver: yupResolver(schema),
   });
 
-const onSubmit = async (data) => {
+const onSubmit = async (data: RegisterFormValues) => {
   try {
-    devLog("Register data:", data);
+    devLog('Register form submitted');
 
     const res = await registerApi(data);
 
-    devLog("Register response:", res.data);
+    devLog('Register response received');
 
-    // setAuth(res.data.user, res.data.token);
-    dispatch(
-      setAuth({
-        user: res?.data?.user,
-        token: res?.data?.token,
-      }),
-    );
+    const authPayload = {
+      user: res?.data?.user,
+      token: res?.data?.token,
+    };
+    dispatch(setAuth(authPayload));
   } catch (error) {
     devLog("Register error:", error);
   }
@@ -94,7 +101,9 @@ const onSubmit = async (data) => {
 
       <Button
         title={isSubmitting ? "Creating..." : "Register"}
-        onPress={handleSubmit(onSubmit)}
+        onPress={() => {
+          handleSubmit(onSubmit)();
+        }}
       />
 
       <Text style={styles.link} onPress={() => navigation.goBack()}>

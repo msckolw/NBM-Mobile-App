@@ -1,13 +1,13 @@
 import { NavigationContainer, createNavigationContainerRef } from "@react-navigation/native";
 import AppStack from "./AppStack";
-   import { useAppSelector } from "../../store/hooks";
-   import { useEffect, useRef } from 'react';
+      import { useEffect, useRef } from 'react';
 import { logEvent } from '../../services/monitoring/analytics';
 import { devLog } from "../../utils/devLog";
+import type {RootStackParamList} from '../../types/navigation';
 
 
 
-export const navigationRef = createNavigationContainerRef();
+export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
 export default function RootNavigator() {
 
@@ -17,10 +17,9 @@ export default function RootNavigator() {
     }ms`,
   );
     
-    const isAuthenticated = useAppSelector(
-      (state) => state.auth.isAuthenticated,
+    const routeNameRef = useRef<keyof RootStackParamList | undefined>(
+      undefined,
     );
-    const routeNameRef = useRef<string | undefined>(undefined);
 
 
     useEffect(() => {

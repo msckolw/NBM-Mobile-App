@@ -6,6 +6,7 @@ import React, {
     ReactNode,
   } from 'react';
   import AsyncStorage from '@react-native-async-storage/async-storage';
+  import {devLog} from '../utils/devLog';
   
   type Theme = 'light' | 'dark';
   
@@ -36,7 +37,7 @@ import React, {
             setTheme(savedTheme);
           }
         } catch (error) {
-          console.error('Failed to load theme:', error);
+          devLog('Failed to load theme', error);
         } finally {
           setIsThemeReady(true);
         }
@@ -53,7 +54,7 @@ import React, {
       try {
         await AsyncStorage.setItem(THEME_STORAGE_KEY, nextTheme);
       } catch (error) {
-        console.error('Failed to save theme:', error);
+        devLog('Failed to save theme', error);
       }
     };
   

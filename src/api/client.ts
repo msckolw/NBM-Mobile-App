@@ -1,14 +1,11 @@
 import axios from 'axios';
-import { store } from '../store';
-import { devLog } from "../utils/devLog";
-import {getCurrentNetworkInfo, getNetworkInfo, initializeNetworkMonitoring } from '../services/network/networkInfo';
-import { tokenService } from '../services/auth/tokenService';
+import {devLog, redactSensitive} from '../utils/devLog';
+import {initializeNetworkMonitoring} from '../services/network/networkInfo';
+import {tokenService} from '../services/auth/tokenService';
+import {ENV} from '../config/env';
 
-
-const baseURL = 'https://nobiasmedia.onrender.com/api';
+const baseURL = ENV.API_BASE_URL;
 const timeOut = 10000;
-
-const requestStartTimes = new WeakMap<object, number>();
 
 const api = axios.create({
     baseURL,
@@ -35,21 +32,8 @@ const api = axios.create({
       config.headers.Authorization = `Bearer ${token}`;
     }
   
-    const safeHeaders = {...config.headers};
-    delete safeHeaders.Authorization;
-  
-    let safeData = config.data;
-  
-    if (typeof safeData === 'object' && safeData !== null) {
-      safeData = {...safeData};
-  
-      // Never log authentication credentials
-      delete safeData.accessToken;
-      delete safeData.access_token;
-      delete safeData.idToken;
-      delete safeData.token;
-      delete safeData.password;
-    }
+    const safeHeaders = redactSensitive({...config.headers});
+    const safeData = redactSensitive(config.data);
   
     devLog('========== API REQUEST ==========');
     devLog('method:', config.method?.toUpperCase());
@@ -58,12 +42,11 @@ const api = axios.create({
     devLog('body:', safeData);
     devLog('=================================');
   
-requestStartTimes.set(config, Date.now());
-
     return config;
   });
 
-  const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+  const sleep = (ms: number) =>
+    new Promise<void>(resolve => setTimeout(() => resolve(), ms));
 const MAX_RETRIES = 2;
 
 api.interceptors.response.use(

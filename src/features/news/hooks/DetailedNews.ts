@@ -1,51 +1,36 @@
-import React, { useState, useEffect } from "react";
-import { getArticle } from "../../../api/news";
-import { devLog } from "../../../utils/devLog";
-
-
-
-
+import {useCallback, useEffect, useState} from 'react';
+import {getArticle} from '../../../api/news';
+import {devLog} from '../../../utils/devLog';
 
 export const useDetailedNews = (id?: string) => {
+  const [data, setData] = useState<any>(null);
+  const [error, setError] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
 
-    const [data, setData] = useState<any>(null);
-    const [error, setError] = useState<any>(null);
-    const [loading, setLoading] = useState(true)
+  const fetchDetailedNews = useCallback(async (articleId: string) => {
+    try {
+      setLoading(true);
+      setError(null);
+      const res = await getArticle(articleId);
+      if (res !== null) {
+        setData(res);
+      }
+    } catch (err) {
+      devLog('Error from Api:', err);
+      setError(err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-// devLog("ArticleDataadw:", data)
-
-
-    useEffect(()=>{
-        if (!id) {
-            setLoading(false)
-            return
-        }
-        fetchDetailedNews(id)
-    }, [id])
-
-
-
-    const fetchDetailedNews = async (id: string) => {
-        try{
-            setLoading(true)
-            setError(null)
-            devLog("adpi idL", id)
-            const res = await getArticle(id)
-            if(res !== null)
-            {
-                // devLog("response from Api:", res)
-                setData(res)
-                // const sanitized = (res.articles || []).filter(Boolean);
-                // setData(sanitized);
-            }
-        }catch(err)
-        {
-            devLog("Error from Api:", err)
-            setError(err)
-        }finally{
-            setLoading(false)
-        }
+  useEffect(() => {
+    if (!id) {
+      setLoading(false);
+      return;
     }
 
-    return {data, error, loading}
-}
+    fetchDetailedNews(id);
+  }, [id, fetchDetailedNews]);
+
+  return {data, error, loading};
+};

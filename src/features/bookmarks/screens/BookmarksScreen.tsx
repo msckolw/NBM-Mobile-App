@@ -5,10 +5,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../../../context/ThemeContext";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import {useAppSelector} from '../../../store/hooks';
+import type {AppNavigationProp} from '../../../types/navigation';
 
 export default function BookmarksScreen() {
   const items = useAppSelector(state => state.bookmarks.items);
-  const navigation = useNavigation();
+  const navigation = useNavigation<AppNavigationProp>();
   const {theme} = useTheme();
 
 
@@ -40,7 +41,10 @@ export default function BookmarksScreen() {
   renderItem={({item}) => (
     <NewsCard
       onPress={() =>
-        (navigation as any).navigate('ReadMore', {id: item._id,  category: item?.category,})
+        navigation.navigate('ReadMore', {
+          id: item._id,
+          category: item?.category,
+        })
       }
       title="Read More"
       origin="ReadMore"
@@ -93,6 +97,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 24,
+  },
+  iconContainer: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
   },
   emptyTitle: {
     fontSize: 20,

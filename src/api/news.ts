@@ -2,9 +2,6 @@ import api from "./client";
 import { devLog } from "../utils/devLog";
 
 
-const url = "/news?category=all"
-
-
 export const getNews = async (page = 1) =>{
       const res = await api.get('/news', {
         params: {

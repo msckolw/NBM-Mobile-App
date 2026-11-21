@@ -93,7 +93,7 @@ const useNews = (selectedCategory = 'All') => {
             setPage(currentPage);
             setTotalPages(nextTotalPages);
             
-            void saveCachedNews(category, pageNumber, {
+            saveCachedNews(category, pageNumber, {
               articles: nextArticles,
               currentPage,
               totalPages: nextTotalPages,
@@ -137,8 +137,8 @@ const useNews = (selectedCategory = 'All') => {
                 `Retrying news request | category=${category} | page=${pageNumber}`,
               );
 
-              await new Promise(resolve =>
-                setTimeout(resolve, 1000 * (retryCount + 1)),
+              await new Promise<void>(resolve =>
+                setTimeout(() => resolve(), 1000 * (retryCount + 1)),
               );
 
               // A category change or unmount may have invalidated this request.
@@ -226,11 +226,11 @@ const useNews = (selectedCategory = 'All') => {
       }
   
       if (isActive) {
-        void fetchNews(1, true);
+        fetchNews(1, true);
       }
     };
   
-    void loadNews();
+    loadNews();
   
     return () => {
       isActive = false;
@@ -260,7 +260,7 @@ const useNews = (selectedCategory = 'All') => {
       return;
     }
 
-    void fetchNews(page + 1);
+    fetchNews(page + 1);
   }, [articles.length, fetchNews, loading, loadingMore, page, totalPages]);
 
   return {

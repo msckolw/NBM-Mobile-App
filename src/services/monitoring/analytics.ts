@@ -5,6 +5,7 @@ import {
     setUserProperty as firebaseSetUserProperty,
   } from '@react-native-firebase/analytics';
 import { getDeviceInfo } from '../../services/device/deviceInfo';
+import {devLog} from '../../utils/devLog';
   
   const analytics = getAnalytics();
   
@@ -15,7 +16,7 @@ import { getDeviceInfo } from '../../services/device/deviceInfo';
     try {
       await firebaseLogEvent(analytics, eventName, params);
     } catch (error) {
-      console.error(`Analytics event failed: ${eventName}`, error);
+      devLog(`Analytics event failed: ${eventName}`, error);
     }
   };
   
@@ -23,7 +24,7 @@ import { getDeviceInfo } from '../../services/device/deviceInfo';
     try {
       await firebaseSetUserId(analytics, userId);
     } catch (error) {
-      console.error('Analytics setUserId failed:', error);
+      devLog('Analytics setUserId failed', error);
     }
   };
   
@@ -34,7 +35,7 @@ import { getDeviceInfo } from '../../services/device/deviceInfo';
     try {
       await firebaseSetUserProperty(analytics, name, value);
     } catch (error) {
-      console.error(`Analytics property failed: ${name}`, error);
+      devLog(`Analytics property failed: ${name}`, error);
     }
   };
 
@@ -53,6 +54,6 @@ import { getDeviceInfo } from '../../services/device/deviceInfo';
         setUserProperty('is_emulator', String(deviceInfo.isEmulator)),
       ]);
     } catch (error) {
-      console.error('Analytics device info initialization failed:', error);
+      devLog('Analytics device info initialization failed', error);
     }
   };

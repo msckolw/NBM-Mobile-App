@@ -1,12 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
-  ActivityIndicator,
   FlatList,
   RefreshControl,
   Text,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
 import { getNewsByCategoryPaged } from '../../../api/news';
 import NewsCard from '../components/NewsCard';
 import TopicTabs from '../components/TopicTabs';
@@ -14,13 +12,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import SkeletonCard from '../components/SkeletonCard';
 import { devLog } from "../../../utils/devLog";
 import { useTheme } from '../../../context/ThemeContext';
+import type {RootStackScreenProps} from '../../../types/navigation';
 
 
-export default function CategoryFeedScreen({ route }) {
-  const { topic } = route.params;
+export default function CategoryFeedScreen({
+  route,
+  navigation,
+}: RootStackScreenProps<'CategoryFeed'>) {
+  const {topic, category} = route.params ?? {};
+  const requestedCategory = topic ?? category ?? 'All';
   const {theme} = useTheme();
-
-  const navigation = useNavigation();
   const [articles, setArticles] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -28,7 +29,7 @@ export default function CategoryFeedScreen({ route }) {
   const [totalPages, setTotalPages] = useState(1);
   const [error, setError] = useState<string | null>(null);
 
-  const normalizedCategory = String(topic || '').toLowerCase();
+  const normalizedCategory = String(requestedCategory || '').toLowerCase();
 
   const fetchCategoryNews = useCallback(
     async ({
@@ -75,7 +76,7 @@ export default function CategoryFeedScreen({ route }) {
     setPage(1);
     setTotalPages(1);
     fetchCategoryNews({ pageToLoad: 1, replace: true });
-  }, [fetchCategoryNews, topic]);
+  }, [fetchCategoryNews, requestedCategory]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -97,13 +98,13 @@ export default function CategoryFeedScreen({ route }) {
       }}
     >
       <TopicTabs
-        selected={topic}
+        selected={requestedCategory}
         onPress={nextTopic => {
           if (nextTopic === 'All') {
-            (navigation as any).goBack();
+            navigation.goBack();
             return;
           }
-          (navigation as any).setParams({ topic: nextTopic });
+          navigation.setParams({topic: nextTopic});
         }}
       />
       {loading && page === 1 ? (
@@ -131,14 +132,14 @@ export default function CategoryFeedScreen({ route }) {
               title="Read More"
               secondaryTitle="News Sources"
               onPress={() =>
-                (navigation as any).navigate('ReadMore', {
+                navigation.navigate('ReadMore', {
                   id: item?._id,
                   origin: 'ReadMore',
                   // category: item.category,
                 })
               }
               onSecondaryPress={() =>
-                (navigation as any).navigate('Sources', { id: item?._id })
+                navigation.navigate('Sources', {id: item?._id})
               }
             />
           )}

@@ -48,7 +48,7 @@ function AppContent() {
       try {
         await BootSplash.hide({fade: true});
       } catch (error) {
-        console.error('Error hiding boot splash:', error);
+        devLog('Error hiding boot splash', error);
       }
     };
 

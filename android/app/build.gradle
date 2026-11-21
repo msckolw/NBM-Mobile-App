@@ -83,6 +83,17 @@ def enableProguardInReleaseBuilds = true
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
+def releaseStoreFile = System.getenv("NBM_RELEASE_STORE_FILE") ?: keystoreProperties["storeFile"] ?: "nbm-release-key.jks"
+def releaseStorePassword = System.getenv("NBM_RELEASE_STORE_PASSWORD") ?: keystoreProperties["storePassword"] ?: ""
+def releaseKeyAlias = System.getenv("NBM_RELEASE_KEY_ALIAS") ?: keystoreProperties["keyAlias"] ?: "nbm-release"
+def releaseKeyPassword = System.getenv("NBM_RELEASE_KEY_PASSWORD") ?: keystoreProperties["keyPassword"] ?: ""
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -104,11 +115,11 @@ android {
             keyPassword 'android'
         }
         release {
-    storeFile file('nbm-release-key.jks')
-    storePassword 'NBM_Keystore_2026'
-    keyAlias 'nbm-release'
-    keyPassword 'NBM_Keystore_2026'
-}
+            storeFile file(releaseStoreFile)
+            storePassword releaseStorePassword
+            keyAlias releaseKeyAlias
+            keyPassword releaseKeyPassword
+        }
     }
     buildTypes {
         debug {

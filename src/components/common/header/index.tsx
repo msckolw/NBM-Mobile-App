@@ -1,7 +1,6 @@
 import React from 'react';
 import {Pressable, Text, View} from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
-import {useNavigation} from '@react-navigation/native';
 
 import {useTheme} from '../../../context/ThemeContext';
 import {createHeaderStyles} from './styles';
@@ -17,7 +16,6 @@ const AppHeader = ({
   rightAction,
 }: AppHeaderProps) => {
     const insets = useSafeAreaInsets();
-  const navigation = useNavigation();
   const {theme} = useTheme();
   const isDark = theme === 'dark';
   const styles = createHeaderStyles(isDark);

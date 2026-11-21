@@ -1,4 +1,5 @@
-import React,{useEffect, useState} from 'react';
+import {useEffect, useState} from 'react';
+import {devLog} from '../utils/devLog';
 
 
 
@@ -21,8 +22,8 @@ const [isOffline, setIsOffline] = useState(false);
     const getNetInfo = () => {
         try {
           return require('@react-native-community/netinfo').default;
-        } catch (error) {
-          console.warn('NetInfo not available');
+        } catch {
+          devLog('NetInfo not available');
           return {
             addEventListener: (callback: any) => {
               callback({ isConnected: true });

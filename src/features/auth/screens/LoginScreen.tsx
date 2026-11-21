@@ -1,4 +1,4 @@
-import { View, Text, Button, StyleSheet, Alert } from "react-native";
+import { View, Text, Button, StyleSheet } from "react-native";
 import { useForm, Controller } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
@@ -9,6 +9,12 @@ import {useDispatch} from 'react-redux';
 import type {AppDispatch} from '../../../store';
 import {setAuth} from '../store/authslice';
 import { showToast } from "../../../services/ui/toastService";
+import type {RootStackScreenProps} from '../../../types/navigation';
+
+type LoginFormValues = {
+  email: string;
+  password: string;
+};
 
 
 const schema = yup.object({
@@ -16,14 +22,16 @@ const schema = yup.object({
   password: yup.string().min(6).required(),
 });
 
-export default function LoginScreen({ navigation }) {
-  const { control, handleSubmit, formState: { errors } } = useForm({
+export default function LoginScreen({
+  navigation,
+}: RootStackScreenProps<'Login'>) {
+  const { control, handleSubmit, formState: { errors } } = useForm<LoginFormValues>({
     resolver: yupResolver(schema),
   });
 
   const dispatch = useDispatch<AppDispatch>();
 
-  const onSubmit = async (data) => {
+  const onSubmit = async (data: LoginFormValues) => {
     try {
       const res = await loginApi(data.email, data.password);
       showToast({
@@ -31,13 +39,12 @@ export default function LoginScreen({ navigation }) {
         title: 'Login successful',
         message: 'Welcome back!',
       });
-      devLog("res?.data?.token", res?.data?.token)
-      dispatch(
-        setAuth({
-          user: res?.data?.user,
-          token: res?.data?.token,
-        }),
-      );
+      devLog('Login response received');
+      const authPayload = {
+        user: res?.data?.user,
+        token: res?.data?.token,
+      };
+      dispatch(setAuth(authPayload));
       // setAuth(res?.data?.user, res?.data?.token);
     } catch (err) {
       devLog("loginFailed error:", err)
@@ -83,7 +90,9 @@ export default function LoginScreen({ navigation }) {
 //   title={isSubmitting ? "Please wait..." : "Login"}
   title={"Login"}
 //   disabled={isSubmitting}
-  onPress={handleSubmit(onSubmit)}
+  onPress={() => {
+    handleSubmit(onSubmit)();
+  }}
 />
 
 

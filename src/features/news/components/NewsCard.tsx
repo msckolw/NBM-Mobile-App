@@ -1,31 +1,18 @@
-import React,{ useCallback, useState }from 'react';
-import {
-  View,
-  Text,
-  Image,
-  StyleSheet,
-  TouchableOpacity,
-  Share,
-  Alert,
-} from 'react-native';
+import React, {useCallback, useState} from 'react';
+import {View, Text, StyleSheet, TouchableOpacity, Share} from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
-import { useSelector, useDispatch } from 'react-redux';
+import {useSelector, useDispatch} from 'react-redux';
 
-import { timeAgo } from '../../../utils/timeAgo';
-import { type RootState, type AppDispatch, store } from '../../../store';
-import { setAuth } from '../../auth/store/authslice';
-import { signInToBackendWithGoogle } from '../../../api/auth';
-import { signInWithGoogle } from '../../../services/auth/googleAuth';
+import {timeAgo} from '../../../utils/timeAgo';
+import {type RootState, type AppDispatch, store} from '../../../store';
 import AuthRequiredModal from '../../../features/auth/components/AuthRequiredModal';
-import { log, setUserId } from '../../../services/monitoring/crashlytics';
+import {log, setUserId} from '../../../services/monitoring/crashlytics';
 import {logEvent} from '../../../services/monitoring/analytics';
-import { devLog } from "../../../utils/devLog";
+import {devLog} from '../../../utils/devLog';
 import {toggleBookmark} from '../../bookmarks/store/bookmarkSlice';
 import FastImage from '@d11/react-native-fast-image';
-import { GoogleSignin } from '@react-native-google-signin/google-signin';
-import { showToast } from '../../../services/ui/toastService';
-import { authService } from '../../../services/auth/authService';
-import { googleLoginService } from '../../../services/auth/googleLoginService';
+import {showToast} from '../../../services/ui/toastService';
+import {googleLoginService} from '../../../services/auth/googleLoginService';
 
 
 type ArticleLike = {
@@ -67,13 +54,12 @@ const  NewsCard = ({
 }: NewsCardProps) =>{
   const dispatch = useDispatch<AppDispatch>();
   
-  const { user, isAuthenticated } = useSelector(
-    (state: RootState) => state.auth,
+  const isAuthenticated = useSelector(
+    (state: RootState) => state.auth.isAuthenticated,
   );
   const [pendingBookmark, setPendingBookmark] =
   useState<BookmarkArticle | null>(null);
 
-const [showSuccessMessage, setShowSuccessMessage] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [imageLoading, setImageLoading] = useState(true);
 
@@ -101,23 +87,20 @@ const [showSuccessMessage, setShowSuccessMessage] = useState(false);
       }
     : null;
 
-  if (!useThisArticle?._id) {
-    return null;
-  }
   const handleShare = async () => {
+    if (!bookmarkArticle) {
+      return;
+    }
+
     try {
       await Share.share({
-        title: useThisArticle.title ?? '',
-        message: `${useThisArticle.title ?? ''}\n\n${
-          useThisArticle.summary ?? ''
-        }\n\nRead more: https://www.thenobiasmedia.com/article/${
-          useThisArticle._id
-        }`,
+        title: bookmarkArticle.title,
+        message: `${bookmarkArticle.title}\n\n${bookmarkArticle.summary}\n\nRead more: https://www.thenobiasmedia.com/article/${bookmarkArticle._id}`,
       });
   
       logEvent('article_shared', {
-        article_id: useThisArticle._id,
-        article_title: useThisArticle.title ?? '',
+        article_id: bookmarkArticle._id,
+        article_title: bookmarkArticle.title,
       });
     } catch (err) {
       devLog('Share failed:', err);
@@ -226,7 +209,9 @@ const handleGoogleLogin = useCallback(async () => {
   }
 }, [dispatch, pendingBookmark, origin]);
 
-  
+  if (!useThisArticle?._id) {
+    return null;
+  }
 
   return (
     <View
@@ -443,6 +428,6 @@ const styles = StyleSheet.create({
   },
   
   imagePlaceholder: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
 });

@@ -82,3 +82,8 @@ ios/GoogleService-Info.plist
 
 # Android release signing keystore
 android/app/nbm-release-key.jks
+android/keystore.properties
+
+# Local environment overrides
+.env.local
+.env.*.local

@@ -7,8 +7,6 @@ import {
   ActivityIndicator,
   TouchableOpacity,
   Share,
-  Alert,
-  StyleSheet,
 } from 'react-native';
 import { useDetailedNews } from '../../news/hooks/DetailedNews';
 import { useNavigation } from '@react-navigation/native';
@@ -69,7 +67,7 @@ const [showAuthModal, setShowAuthModal] = useState(false);
       category: article.category ?? 'unknown',
       origin: 'ReadMore',
     });
-  }, [article?._id]);
+  }, [article?._id, article?.category]);
 
 
 
@@ -202,8 +200,8 @@ const [showAuthModal, setShowAuthModal] = useState(false);
         title: 'Login successful',
         message: 'Your article has been saved to bookmarks.',
       });
-    } catch (error) {
-      devLog('Google login failed:', error);
+    } catch (loginError) {
+      devLog('Google login failed:', loginError);
   
       showToast({
         type: 'error',

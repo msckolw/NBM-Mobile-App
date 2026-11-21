@@ -1,5 +1,6 @@
 import React from "react";
 import { View, Text, ScrollView, StyleSheet } from "react-native";
+import {recordError} from '../../services/monitoring/crashlytics';
 
 interface Props {
   children: React.ReactNode;
@@ -26,7 +27,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    console.error("ErrorBoundary caught an error:", error, errorInfo);
+    recordError(error, 'ErrorBoundary caught an error');
     this.setState({
       error,
       errorInfo,
@@ -39,13 +40,13 @@ export default class ErrorBoundary extends React.Component<Props, State> {
         <ScrollView style={styles.container}>
           <View style={styles.content}>
             <Text style={styles.title}>Something went wrong</Text>
-            {this.state.error && (
+            {__DEV__ && this.state.error && (
               <View style={styles.errorSection}>
                 <Text style={styles.errorTitle}>Error:</Text>
                 <Text style={styles.errorText}>{this.state.error.toString()}</Text>
               </View>
             )}
-            {this.state.errorInfo && (
+            {__DEV__ && this.state.errorInfo && (
               <View style={styles.errorSection}>
                 <Text style={styles.errorTitle}>Stack Trace:</Text>
                 <Text style={styles.errorText}>
@@ -54,7 +55,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
               </View>
             )}
             <Text style={styles.helpText}>
-              Please check Metro bundler logs for more details.
+              Please try again. If the problem continues, restart the app.
             </Text>
           </View>
         </ScrollView>

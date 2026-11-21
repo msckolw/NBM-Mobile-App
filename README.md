@@ -1,97 +1,92 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# NoBiasNews Mobile App
 
-# Getting Started
+React Native app for NoBiasNews. Built with React Navigation, Redux Toolkit, React Query-style news caching, Firebase Crashlytics/Analytics, Zod validation, and PayU CheckoutPro.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## Prerequisites
 
-## Step 1: Start Metro
+- Node.js `>= 22.11.0`
+- Android Studio / Xcode as described in the [React Native environment setup](https://reactnative.dev/docs/set-up-your-environment)
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
-
-To start the Metro dev server, run the following command from the root of your React Native project:
+## Local development
 
 ```sh
-# Using npm
+npm ci
 npm start
 
-# OR using Yarn
-yarn start
-```
-
-## Step 2: Build and run your app
-
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
-
-```sh
-# Using npm
+# In another terminal
 npm run android
-
-# OR using Yarn
-yarn android
+# or
+npm run ios
 ```
 
-### iOS
-
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
-
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
+For iOS, install pods after cloning or changing native dependencies:
 
 ```sh
 bundle install
-```
-
-Then, and every time you update your native dependencies, run:
-
-```sh
 bundle exec pod install
 ```
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+## Quality gates
 
 ```sh
-# Using npm
-npm run ios
-
-# OR using Yarn
-yarn ios
+npm run typecheck
+npm run lint
+npm run test:ci
+npm run android:build:debug
 ```
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+These same checks run in `.github/workflows/ci.yml` on pushes and pull requests.
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+## Configuration
 
-## Step 3: Modify your app
+Runtime configuration lives in `src/config/env.ts` and is read through `react-native-config`.
 
-Now that you have successfully run the app, let's make changes!
+| Variable | Purpose |
+| --- | --- |
+| `GOOGLE_WEB_CLIENT_ID` | Google Sign-In web client ID |
+| `API_BASE_URL` | Backend API base URL |
+| `PAYU_MERCHANT_KEY` | PayU merchant key used for auxiliary hashes |
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
+Environment files are present for `development`, `staging`, and `production`. Do not put signing secrets or private API keys in them.
 
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
+## Android release signing
 
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
+Release signing credentials are **not stored in source control**. Provide them either via `android/keystore.properties` (copy `android/keystore.properties.example`) or environment variables:
 
-## Congratulations! :tada:
+- `NBM_RELEASE_STORE_FILE`
+- `NBM_RELEASE_STORE_PASSWORD`
+- `NBM_RELEASE_KEY_ALIAS`
+- `NBM_RELEASE_KEY_PASSWORD`
 
-You've successfully run and modified your React Native App. :partying_face:
+The release keystore is ignored by Git. Rotate any credentials that were previously committed.
 
-### Now what?
+## CI/CD
 
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
+- **CI** (`.github/workflows/ci.yml`): typecheck, lint, tests, and Android debug build.
+- **Release** (`.github/workflows/release.yml`): triggered by `v*` tags, builds a signed AAB.
 
-# Troubleshooting
+Required GitHub secrets for release:
 
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
+- `ENV_PRODUCTION`
+- `GOOGLE_SERVICES_JSON_BASE64`
+- `NBM_RELEASE_KEYSTORE_BASE64`
+- `NBM_RELEASE_STORE_PASSWORD`
+- `NBM_RELEASE_KEY_ALIAS`
+- `NBM_RELEASE_KEY_PASSWORD`
 
-# Learn More
+## Payments
 
-To learn more about React Native, take a look at the following resources:
+PayU listener setup, hash generation, and verification live in `src/features/donation/services/payuService.ts`.
 
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+Auxiliary hash commands currently using the backend's four-field format are:
+
+- `get_sdk_configuration`
+- `get_all_offer_details`
+- `quickPayEvent`
+
+`binBaseDetails` is intentionally passed through unchanged while the backend team confirms its exact hash contract. Do not change that format without coordinating with the backend.
+
+## Notes
+
+- Authentication behaviour is intentionally unchanged in this refactor: the app keeps open access and uses auth-gated modals where already implemented.
+- Production logging is disabled through `devLog`; sensitive fields are redacted before logging.

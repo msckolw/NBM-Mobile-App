@@ -1,6 +1,7 @@
 /**
  * @format
  */
+/* global globalThis */
 
 //TTI measure
 // globalThis.__APP_START_TIME__ = performance.now();
