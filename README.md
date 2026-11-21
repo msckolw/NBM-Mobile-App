@@ -37,6 +37,8 @@ npm run android:build:debug
 
 These same checks run in `.github/workflows/ci.yml` on pushes and pull requests.
 
+The TypeScript config is compatible with both the workspace TypeScript version and older VS Code-bundled versions. A local `react-native` type shim in `src/types/react-native-shim.d.ts` normalizes React Native 0.87's generated `StyleSheet`/`Animated` exports so editors do not report false `TS2339` errors.
+
 ## Configuration
 
 Runtime configuration lives in `src/config/env.ts` and is read through `react-native-config`.
