@@ -45,11 +45,34 @@ Runtime configuration lives in `src/config/env.ts` and is read through `react-na
 
 | Variable | Purpose |
 | --- | --- |
+| `APP_ENV` | Build environment: `development`, `test`, `staging`, `production`, or `live` |
 | `GOOGLE_WEB_CLIENT_ID` | Google Sign-In web client ID |
-| `API_BASE_URL` | Backend API base URL |
+| `API_BASE_URL` | Backend API base URL, including `/api` |
+| `PAYU_ENVIRONMENT` | `1` = PayU test, `0` = PayU live/production |
 | `PAYU_MERCHANT_KEY` | PayU merchant key used for auxiliary hashes |
 
-Environment files are present for `development`, `staging`, and `production`. Do not put signing secrets or private API keys in them.
+Tracked templates: `.env.development`, `.env.test`, `.env.staging`, `.env.production`, and `.env.live`.
+`live` is an alias of production for PayU; use it when you want an explicit live run.
+Never put the PayU salt in the app. For private local values, copy a template to
+`.env.<name>.local` and point `ENVFILE` at it; those files are Git-ignored.
+
+Run the environment you want:
+
+```sh
+npm run android:development
+npm run android:test
+npm run android:staging
+npm run android:production
+npm run android:live
+
+npm run ios:test
+npm run ios:production
+```
+
+Build releases with `npm run android:build:test`, `npm run android:build:staging`,
+`npm run android:build:production`, or `npm run android:build:live`.
+Production/live builds fail fast if `PAYU_MERCHANT_KEY` is still a placeholder or
+`API_BASE_URL` is not HTTPS.
 
 ## Android release signing
 
@@ -80,13 +103,21 @@ Required GitHub secrets for release:
 
 PayU listener setup, hash generation, and verification live in `src/features/donation/services/payuService.ts`.
 
-Auxiliary hash commands currently using the backend's four-field format are:
+All auxiliary hash commands use the backend's four-field format
+(`merchantKey|hashName|var1|`, with a trailing pipe), built by
+`buildPayUHashString()` in `src/features/donation/services/payuHash.ts`:
 
-- `get_sdk_configuration`
-- `get_all_offer_details`
-- `quickPayEvent`
+- `get_sdk_configuration` — `var1` is `default`
+- `get_all_offer_details` — `var1` is `default`
+- `quickPayEvent` — `var1` is `default`
+- `binBaseDetails` — `var1` is the first six digits of the card (BIN), for
+  example `0BPUp0|binBaseDetails|123456|`
 
-`binBaseDetails` is intentionally passed through unchanged while the backend team confirms its exact hash contract. Do not change that format without coordinating with the backend.
+For CheckoutPro V2 events the BIN is read from the `cardNumber` inside PayU's
+`signing_string`; older events use `hashString`. If no BIN is present, `default`
+is used as `var1` so the SDK still receives a hash and checkout does not stall.
+Transaction hashes remain pass-through because PayU supplies their
+transaction-specific strings.
 
 ## Notes
 

@@ -130,6 +130,8 @@ useEffect(() => {
       }
 
       if (status === 'pending') {
+        inFlight.current = false;
+
         showToast({
           type: 'info',
           title: 'Payment Pending',

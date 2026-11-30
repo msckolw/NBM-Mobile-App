@@ -9,7 +9,6 @@ import {ENV} from '../../../config/env';
 import {devLog} from '../../../utils/devLog';
 import type {PayUCheckoutFields} from '../types/donation';
 
-
 let currentDonationId: string | null = null;
 let payUListenersInitialized = false;
 export const PAYMENT_VERIFIED_EVENT = 'PAYMENT_VERIFIED';
@@ -40,6 +39,7 @@ export const startPayUPayment = async (
       firstName: paymentParams.firstname,
       email: paymentParams.email,
       phone: paymentParams.phone,
+      environment: ENV.PAYU_ENVIRONMENT,
       android_surl: paymentParams.surl,
       android_furl: paymentParams.furl,
       ios_surl: paymentParams.surl,
@@ -81,26 +81,44 @@ export const initializePayUListeners = () => {
   }
   
   payUListenersInitialized = true;
+
   const subscriptions = [
     DeviceEventEmitter.addListener('generateHash', async data => {
-      devLog('PayU generateHash', {hashName: data?.hashName});
+      const hashName = data?.hashName;
+      const hashString = data?.hashString;
+
+      devLog('PayU generateHash', {
+        hashName,
+        fields: Object.keys(data ?? {}),
+      });
+
+      if (
+        typeof hashName !== 'string' ||
+        typeof hashString !== 'string' ||
+        !hashString
+      ) {
+        devLog('PayU hash generation skipped', {hashName});
+        return;
+      }
 
       try {
-        // Hash format is defined by the backend. Do not change these
-        // command-specific strings without confirming with the backend team.
-        const hashString =
-          data.hashName === 'get_sdk_configuration' ||
-          data.hashName === 'get_all_offer_details' ||
-          data.hashName === 'quickPayEvent'
-            ? `${ENV.PAYU_MERCHANT_KEY}|${data.hashName}|default|`
-            : data.hashString;
+        // Sign the exact bytes PayU supplied. Rebuilding auxiliary strings
+        // produces a hash for a different input and CheckoutPro returns 5019.
+        const hashRequest: {
+          hashName: string;
+          hashString: string;
+          hashType?: string;
+          postSalt?: string;
+        } = {hashName, hashString};
 
-        const hashRequest = {
-          hashName: data.hashName,
-          hashString,
-        };
+        if (typeof data.hashType === 'string' && data.hashType) {
+          hashRequest.hashType = data.hashType;
+        }
+        if (typeof data.postSalt === 'string' && data.postSalt) {
+          hashRequest.postSalt = data.postSalt;
+        }
 
-        devLog('PayU hash request', {hashName: hashRequest.hashName});
+        devLog('PayU hash request', {hashName});
 
         const response = await PayUBizSdk.makeHttpRequest(
           `${ENV.API_BASE_URL}/payments/payu/hash`,
@@ -111,26 +129,22 @@ export const initializePayUListeners = () => {
           },
         );
 
-        devLog('PayU hash response received', {
-          hashName: data?.hashName,
-        });
+        devLog('PayU hash response received', {hashName});
 
         const parsedResponse =
           typeof response === 'string'
             ? JSON.parse(response)
             : response;
 
-        const hash = parsedResponse?.[data.hashName];
+        const hash = parsedResponse?.[hashName];
 
         if (!hash) {
-          devLog('PayU hash missing for command', {
-            hashName: data.hashName,
-          });
+          devLog('PayU hash missing for command', {hashName});
           return;
         }
 
         PayUBizSdk.hashGenerated({
-          [data.hashName]: hash,
+          [hashName]: hash,
         });
       } catch (error) {
         devLog('PayU hash generation failed', error);
@@ -297,8 +311,8 @@ export const initializePayUListeners = () => {
     ),
 
     DeviceEventEmitter.addListener('onError', async data => {
-      devLog('PayU onError', {errorCode: data?.errorCode});
-    
+      devLog('PayU onError', data ?? {});
+
       if (data?.errorCode === '5019' && currentDonationId) {
         try {
           const status = await getDonationStatus(currentDonationId);

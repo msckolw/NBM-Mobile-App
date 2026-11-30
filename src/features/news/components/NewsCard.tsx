@@ -1,4 +1,4 @@
-import React, {useCallback, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {View, Text, StyleSheet, TouchableOpacity, Share} from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useSelector, useDispatch} from 'react-redux';
@@ -13,13 +13,17 @@ import {toggleBookmark} from '../../bookmarks/store/bookmarkSlice';
 import FastImage from '@d11/react-native-fast-image';
 import {showToast} from '../../../services/ui/toastService';
 import {googleLoginService} from '../../../services/auth/googleLoginService';
+import {
+  getDetailImageUrl,
+  getFeedImageUrl,
+  type ArticleImageSource,
+} from '../../../utils/imageUrl';
 
 
-type ArticleLike = {
+type ArticleLike = ArticleImageSource & {
   _id: string;
   title?: string;
   summary?: string;
-  imageUrl?: string;
   category?: string;
   createdAt?: string;
 };
@@ -62,13 +66,25 @@ const  NewsCard = ({
 
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [imageLoading, setImageLoading] = useState(true);
+  const [imageFailed, setImageFailed] = useState(false);
+  const [useOriginalImage, setUseOriginalImage] = useState(false);
 
   const isDark = theme === 'dark';
- 
+  
   const isReadMore = origin === 'ReadMore';
   const useThisArticle: ArticleLike | undefined = isReadMore
     ? article
     : article?.item ?? article;
+  const feedImageUri = getFeedImageUrl(useThisArticle);
+  const originalImageUri = getDetailImageUrl(useThisArticle);
+  const imageUri = useOriginalImage ? originalImageUri : feedImageUri;
+
+  useEffect(() => {
+    setImageFailed(false);
+    setUseOriginalImage(false);
+    setImageLoading(Boolean(feedImageUri));
+  }, [feedImageUri, originalImageUri]);
+
     const bookmarked = useSelector((state: RootState) =>
   state.bookmarks.items.some(item => item._id === useThisArticle?._id),
 );
@@ -81,7 +97,7 @@ const  NewsCard = ({
         _id: useThisArticle._id,
         title: useThisArticle.title ?? '',
         summary: useThisArticle.summary ?? '',
-        imageUrl: useThisArticle.imageUrl ?? '',
+        imageUrl: originalImageUri ?? imageUri ?? '',
         category: useThisArticle.category ?? '',
         createdAt: useThisArticle.createdAt ?? new Date().toISOString(),
       }
@@ -222,30 +238,61 @@ const handleGoogleLogin = useCallback(async () => {
     >
       {/* origin = "ReadMore" */}
       <View style={styles.imageContainer}>
-  {imageLoading && (
-    <View
-      style={[
-        styles.imagePlaceholder,
-        {
-          backgroundColor: isDark ? '#2A2A2A' : '#E9E9E9',
-        },
-      ]}
-    />
-  )}
+        {imageUri && !imageFailed ? (
+          <>
+            {imageLoading && (
+              <View
+                style={[
+                  styles.imagePlaceholder,
+                  {
+                    backgroundColor: isDark ? '#2A2A2A' : '#E9E9E9',
+                  },
+                ]}
+              />
+            )}
 
-  <FastImage
-    source={{
-      uri: useThisArticle.imageUrl,
-      priority: FastImage.priority.normal,
-      cache: FastImage.cacheControl.web,
-    }}
-    style={styles.image}
-    resizeMode={FastImage.resizeMode.cover}
-    onLoadStart={() => setImageLoading(true)}
-    onLoad={() => setImageLoading(false)}
-    onError={() => setImageLoading(false)}
-  />
-</View>
+            <FastImage
+              source={{
+                uri: imageUri,
+                priority: FastImage.priority.normal,
+                cache: FastImage.cacheControl.web,
+              }}
+              style={styles.image}
+              resizeMode={FastImage.resizeMode.cover}
+              onLoadStart={() => setImageLoading(true)}
+              onLoad={() => setImageLoading(false)}
+              onError={() => {
+                if (
+                  !useOriginalImage &&
+                  originalImageUri &&
+                  originalImageUri !== feedImageUri
+                ) {
+                  setUseOriginalImage(true);
+                  setImageLoading(true);
+                  return;
+                }
+
+                setImageLoading(false);
+                setImageFailed(true);
+              }}
+            />
+          </>
+        ) : (
+          <View
+            style={[
+              styles.imageFallback,
+              {
+                backgroundColor: isDark ? '#2A2A2A' : '#E9E9E9',
+              },
+            ]}>
+            <Icon
+              name="image-outline"
+              size={32}
+              color={isDark ? '#666666' : '#999999'}
+            />
+          </View>
+        )}
+      </View>
 
       <Text
   style={[
@@ -429,5 +476,10 @@ const styles = StyleSheet.create({
   
   imagePlaceholder: {
     ...StyleSheet.absoluteFill,
+  },
+  imageFallback: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, FlatList, Text, StyleSheet } from 'react-native';
+import { View, FlatList, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import NewsCard from '../components/NewsCard';
 import {useTheme} from '../../../context/ThemeContext';
 import TopicTabs from '../components/TopicTabs';
@@ -10,7 +10,6 @@ import SkeletonCard from '../components/SkeletonCard';
 import { logEvent } from '../../../services/monitoring/analytics';
 import { AnalyticsEvents } from '../../../services/monitoring/analyticsEvents';
 import { devLog } from "../../../utils/devLog";
-import FastImage from '@d11/react-native-fast-image';
 import ConfirmationModal from '../../../components/common/ConfirmationModal';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import type {AppNavigationProp} from '../../../types/navigation';
@@ -97,26 +96,6 @@ const Home = () => {
 
 
 
-
-  useEffect(() => {
-    if (!articles.length) {
-      return;
-    }
-  
-    const imageUrls = articles
-      .slice(0, 5)
-      .map(article => article?.imageUrl)
-      .filter(Boolean);
-  
-    imageUrls.forEach(url => {
-      FastImage.preload([
-        {
-          uri: url,
-          priority: FastImage.priority.high,
-        },
-      ]);
-    });
-  }, [articles]);
 
   useEffect(() => {
     if (loading || articles.length > 0 || !error) {
@@ -256,7 +235,18 @@ const Home = () => {
   }}
 />
 
-
+{!!error && articles.length > 0 && !loading && (
+  <TouchableOpacity
+    style={styles.errorBanner}
+    accessibilityRole="button"
+    accessibilityLabel="Retry refreshing news"
+    onPress={onRefresh}>
+    <Ionicons name="refresh-outline" size={16} color="#92400E" />
+    <Text style={styles.errorBannerText}>
+      Couldn't refresh news. Tap to retry
+    </Text>
+  </TouchableOpacity>
+)}
 
 <FlatList
   showsVerticalScrollIndicator={false}
@@ -350,6 +340,23 @@ emptyDescription: {
   textAlign: 'center',
   maxWidth: 300,
 },
+errorBanner: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 8,
+  marginHorizontal: 16,
+  marginTop: 10,
+  paddingVertical: 10,
+  paddingHorizontal: 12,
+  borderRadius: 10,
+  backgroundColor: '#FEF3C7',
+},
+errorBannerText: {
+  color: '#92400E',
+  fontSize: 13,
+  fontWeight: '600',
+},
 imageContainer: {
   paddingHorizontal: 16,
 },
@@ -358,6 +365,13 @@ image: {
   height: 220,
   resizeMode: 'cover',
   borderRadius: 12,
+},
+imageFallback: {
+  height: 220,
+  borderRadius: 12,
+  alignItems: 'center',
+  justifyContent: 'center',
+  backgroundColor: '#E9E9E9',
 },
 
 })

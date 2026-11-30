@@ -38,8 +38,10 @@ jest.mock('react-native-bootsplash', () => ({
 jest.mock('react-native-config', () => ({
   __esModule: true,
   default: {
+    APP_ENV: 'test',
     GOOGLE_WEB_CLIENT_ID: 'test-client-id',
     API_BASE_URL: 'https://example.test/api',
+    PAYU_ENVIRONMENT: '1',
     PAYU_MERCHANT_KEY: 'test-key',
   },
 }));

@@ -23,13 +23,14 @@ import {toggleBookmark} from '../../../features/bookmarks/store/bookmarkSlice';
 import { showToast } from '../../../services/ui/toastService';
 import { googleLoginService } from '../../../services/auth/googleLoginService';
 import { styles } from '../../../features/news/screens/Home';
+import {getDetailImageUrl} from '../../../utils/imageUrl';
 
 
 const toBookmarkArticle = (article: any) => ({
   _id: article._id,
   title: article.title ?? '',
   summary: article.summary ?? '',
-  imageUrl: article.imageUrl ?? '',
+  imageUrl: getDetailImageUrl(article) ?? '',
   category: article.category ?? '',
   createdAt: article.createdAt ?? new Date().toISOString(),
 });
@@ -48,6 +49,7 @@ const ReadMore = (props: any) => {
   );
 
 const [showAuthModal, setShowAuthModal] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
 
   const article = useMemo(() => {
     if (Array.isArray(data)) {
@@ -56,6 +58,14 @@ const [showAuthModal, setShowAuthModal] = useState(false);
     return data;
   }, [data]);
 
+  const detailImageUri = useMemo(
+    () => getDetailImageUrl(article),
+    [article],
+  );
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [detailImageUri]);
 
     useEffect(() => {
     if (!article?._id) {
@@ -295,14 +305,19 @@ const [showAuthModal, setShowAuthModal] = useState(false);
         scrollEventThrottle={200}
       >
 
-        {!!article.imageUrl && (
-      <View style={styles.imageContainer}>
-      <Image
-        source={{uri: article.imageUrl}}
-        style={styles.image}
-      />
-    </View>
-        )}
+        <View style={styles.imageContainer}>
+          {detailImageUri && !imageFailed ? (
+            <Image
+              source={{uri: detailImageUri}}
+              style={styles.image}
+              onError={() => setImageFailed(true)}
+            />
+          ) : (
+            <View style={styles.imageFallback}>
+              <Icon name="image-outline" size={32} color="#999999" />
+            </View>
+          )}
+        </View>
 
         <View style={{ paddingHorizontal: 16, paddingTop: 14 }}>
           <Text style={{ color: '#007AFF', fontSize: 12, fontWeight: '600' }}>

@@ -8,7 +8,7 @@ export type CachedNewsPage<T> = {
   cachedAt: number;
 };
 
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const CACHE_PREFIX = `nbm:news:${CACHE_VERSION}`;
 
 const getCacheKey = (category: string, page: number) =>

@@ -105,19 +105,15 @@ const useNews = (selectedCategory = 'All') => {
               return;
             }
 
-            const isOffline = requestError?.name === 'NETWORK_UNAVAILABLE';
-
             const status = requestError?.response?.status;
             const code = requestError?.code;
             const hasNoResponse = !requestError?.response;
 
             // Retry transient network errors, timeouts, and server errors.
-            // Do not retry when our network interceptor confirms the device is offline.
             const isTransientFailure =
-              !isOffline &&
-              (hasNoResponse ||
-                status >= 500 ||
-                ['ECONNABORTED', 'ETIMEDOUT', 'ERR_TIMED_OUT'].includes(code));
+              hasNoResponse ||
+              [408, 429, 500, 502, 503, 504].includes(status) ||
+              ['ECONNABORTED', 'ETIMEDOUT', 'ERR_TIMED_OUT'].includes(code);
 
             devLog('News request failed', {
               category,
@@ -128,7 +124,6 @@ const useNews = (selectedCategory = 'All') => {
               status,
               url: requestError?.config?.url,
               baseURL: requestError?.config?.baseURL,
-              isOffline,
               isTransientFailure,
             });
 
@@ -151,15 +146,17 @@ const useNews = (selectedCategory = 'All') => {
 
             let newsError: NewsError;
 
-            if (isOffline) {
-              newsError = 'NO_NETWORK';
-            } else if (
+            if (
               code === 'ECONNABORTED' ||
               code === 'ETIMEDOUT' ||
               code === 'ERR_TIMED_OUT'
             ) {
               newsError = 'TIMEOUT';
-            } else if (status >= 500) {
+            } else if (
+              status === 408 ||
+              status === 429 ||
+              status >= 500
+            ) {
               newsError = 'SERVER_ERROR';
             } else if (!requestError?.response) {
               newsError = 'CONNECTION_ERROR';
