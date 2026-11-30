@@ -26,9 +26,12 @@ import uuid from 'react-native-uuid';
 import {
   DonationPaymentStatus,
   initializePayUListeners,
+  PAYMENT_ERROR_EVENT,
   PAYMENT_VERIFIED_EVENT,
   startPayUPayment,
 } from '../services/payuService';
+import {hasUpiAppInstalled} from '../services/upiApp';
+import {NO_UPI_APP_MESSAGE, NO_UPI_APP_TITLE} from '../services/upiError';
 import {showToast} from '../../../services/ui/toastService';
 import {DeviceEventEmitter} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
@@ -145,6 +148,18 @@ useEffect(() => {
   return () => subscription.remove();
 }, [navigation, reset]);
 
+useEffect(() => {
+  const subscription = DeviceEventEmitter.addListener(
+    PAYMENT_ERROR_EVENT,
+    ({title, message}: {title: string; message: string}) => {
+      inFlight.current = false;
+      showToast({type: 'error', title, message});
+    },
+  );
+
+  return () => subscription.remove();
+}, []);
+
 useFocusEffect(
   useCallback(() => {
     return () => {
@@ -177,6 +192,16 @@ useFocusEffect(
       try {
         setIsSubmitting(true);
 
+        if (data.method === 'upi' && !(await hasUpiAppInstalled())) {
+          inFlight.current = false;
+          showToast({
+            type: 'error',
+            title: NO_UPI_APP_TITLE,
+            message: NO_UPI_APP_MESSAGE,
+          });
+          return;
+        }
+
         const idempotencyKey = uuid.v4() as string;
 
         devLog('Donation form submitted', {idempotencyKey});
@@ -186,7 +211,6 @@ useFocusEffect(
           idempotencyKey: string;
         } = {
           ...data,
-          method: 'all',
           platform: 'app',
           idempotencyKey,
         };

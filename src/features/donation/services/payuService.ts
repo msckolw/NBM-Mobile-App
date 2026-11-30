@@ -7,11 +7,13 @@ import {
 } from './donationApi';
 import {ENV} from '../../../config/env';
 import {devLog} from '../../../utils/devLog';
+import {isNoUpiAppError, NO_UPI_APP_MESSAGE, NO_UPI_APP_TITLE} from './upiError';
 import type {PayUCheckoutFields} from '../types/donation';
 
 let currentDonationId: string | null = null;
 let payUListenersInitialized = false;
 export const PAYMENT_VERIFIED_EVENT = 'PAYMENT_VERIFIED';
+export const PAYMENT_ERROR_EVENT = 'PAYMENT_ERROR';
 export type PayUPaymentParams = PayUCheckoutFields;
 
 export type DonationPaymentStatus =
@@ -312,6 +314,24 @@ export const initializePayUListeners = () => {
 
     DeviceEventEmitter.addListener('onError', async data => {
       devLog('PayU onError', data ?? {});
+
+      if (isNoUpiAppError(data)) {
+        devLog('PayU reported that no UPI app is available');
+
+        if (currentDonationId) {
+          try {
+            await cancelDonation(currentDonationId);
+          } catch (error) {
+            devLog('Failed to cancel donation after no-UPI-app error', error);
+          }
+        }
+
+        DeviceEventEmitter.emit(PAYMENT_ERROR_EVENT, {
+          title: NO_UPI_APP_TITLE,
+          message: NO_UPI_APP_MESSAGE,
+        });
+        return;
+      }
 
       if (data?.errorCode === '5019' && currentDonationId) {
         try {
