@@ -233,36 +233,54 @@ export const initializePayUListeners = () => {
     }),
     DeviceEventEmitter.addListener(
       'onPaymentFailure',
-      async () => {
-        devLog('PayU failure callback received');
-    
+      async data => {
+        devLog('PayU failure callback received', data ?? {});
+
+        if (isNoUpiAppError(data)) {
+          devLog('PayU failure was caused by a missing UPI app');
+
+          if (currentDonationId) {
+            try {
+              await cancelDonation(currentDonationId);
+            } catch (error) {
+              devLog('Failed to cancel donation after no-UPI-app failure', error);
+            }
+          }
+
+          DeviceEventEmitter.emit(PAYMENT_ERROR_EVENT, {
+            title: NO_UPI_APP_TITLE,
+            message: NO_UPI_APP_MESSAGE,
+          });
+          return;
+        }
+
         if (!currentDonationId) {
           devLog(
             'Cannot cancel failed donation: current donation ID is missing',
           );
-    
+
           DeviceEventEmitter.emit(
             PAYMENT_VERIFIED_EVENT,
             'failed',
           );
-    
+
           return;
         }
-    
+
         try {
           await cancelDonation(currentDonationId);
-    
+
           devLog('Failed donation cancelled successfully', {
             donationId: currentDonationId,
           });
-    
+
           DeviceEventEmitter.emit(
             PAYMENT_VERIFIED_EVENT,
             'failed',
           );
         } catch (error) {
           devLog('Failed to cancel donation after PayU failure', error);
-    
+
           DeviceEventEmitter.emit(
             PAYMENT_VERIFIED_EVENT,
             'failed',

@@ -64,6 +64,7 @@ const Donation = ({navigation}: DonationProps) => {
     handleSubmit,
     setValue,
     watch,
+    getValues,
     reset,
     formState: {errors},
   } = useForm<DonationFormValues>({
@@ -94,7 +95,7 @@ const Donation = ({navigation}: DonationProps) => {
 useEffect(() => {
   const subscription = DeviceEventEmitter.addListener(
     PAYMENT_VERIFIED_EVENT,
-    (status: DonationPaymentStatus) => {
+    async (status: DonationPaymentStatus) => {
       devLog('Donation payment verified event', {status});
 
       if (status === 'success') {
@@ -112,6 +113,18 @@ useEffect(() => {
 
       if (status === 'failed') {
         inFlight.current = false;
+
+        if (
+          getValues('method') === 'upi' &&
+          !(await hasUpiAppInstalled())
+        ) {
+          showToast({
+            type: 'error',
+            title: NO_UPI_APP_TITLE,
+            message: NO_UPI_APP_MESSAGE,
+          });
+          return;
+        }
 
         showToast({
           type: 'error',
