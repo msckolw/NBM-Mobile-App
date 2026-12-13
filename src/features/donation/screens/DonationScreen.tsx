@@ -159,7 +159,7 @@ useEffect(() => {
   );
 
   return () => subscription.remove();
-}, [navigation, reset]);
+}, [navigation, reset, getValues]);
 
 useEffect(() => {
   const subscription = DeviceEventEmitter.addListener(
