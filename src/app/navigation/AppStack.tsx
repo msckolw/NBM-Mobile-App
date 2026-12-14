@@ -1,5 +1,8 @@
 import React from 'react';
-import {createNativeStackNavigator} from '@react-navigation/native-stack';
+import {
+  createNativeStackNavigator,
+  type NativeStackHeaderProps,
+} from '@react-navigation/native-stack';
 
 import {devLog} from '../../utils/devLog';
 import {useTheme} from '../../context/ThemeContext';
@@ -15,8 +18,9 @@ import Donation from '../../features/donation/screens/DonationScreen';
 import AppScreens from './BottomTabs';
 import AppHeader from '../../components/common/header';
 import DonationSuccessScreen from '../../features/donation/screens/DonationSuccessScreen';
+import type {RootStackParamList} from '../../types/navigation';
 
-const Stack = createNativeStackNavigator();
+const Stack = createNativeStackNavigator<RootStackParamList>();
 
 const getDefaultHeaderTitle = (routeName: string): string => {
   const titles: Record<string, string> = {
@@ -32,6 +36,22 @@ const getDefaultHeaderTitle = (routeName: string): string => {
   return titles[routeName] ?? 'News';
 };
 
+const AppStackHeader = ({
+  navigation,
+  route,
+  options,
+}: NativeStackHeaderProps) => (
+  <AppHeader
+    title={options.title ?? getDefaultHeaderTitle(route.name)}
+    showBackButton={navigation.canGoBack()}
+    onBackPress={() => navigation.goBack()}
+  />
+);
+
+const renderAppStackHeader = (props: NativeStackHeaderProps) => (
+  <AppStackHeader {...props} />
+);
+
 export default function AppStack() {
   const {theme} = useTheme();
   const isDark = theme === 'dark';
@@ -46,14 +66,7 @@ export default function AppStack() {
     <Stack.Navigator
     screenOptions={({route}) => ({
       headerShown: route.name !== 'Tabs',
-    
-      header: ({navigation, route: headerRoute, options}) => (
-        <AppHeader
-          title={options.title ?? getDefaultHeaderTitle(headerRoute.name)}
-          showBackButton={navigation.canGoBack()}
-          onBackPress={() => navigation.goBack()}
-        />
-      ),
+      header: renderAppStackHeader,
     
       // Let native-stack handle the status bar and header placement.
       headerTransparent: false,
@@ -72,7 +85,9 @@ export default function AppStack() {
         name="CategoryFeed"
         component={CategoryFeedScreen}
         options={({route}) => ({
-          title: String(route.params?.category ?? 'News').toUpperCase(),
+          title: String(
+            route.params?.category ?? route.params?.topic ?? 'News',
+          ).toUpperCase(),
         })}
       />
 

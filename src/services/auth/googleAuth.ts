@@ -49,7 +49,7 @@ export const signInWithGoogle = async () => {
       return null;
     }
 
-    console.error('Google Sign-In failed:', error);
+    devLog('Google Sign-In failed', error);
     throw error;
   }
 };
@@ -60,6 +60,6 @@ export const googleLogout = async () => {
   try {
     await GoogleSignin.signOut();
   } catch (error) {
-    console.error('Google Sign-Out failed:', error);
+    devLog('Google Sign-Out failed', error);
   }
 };

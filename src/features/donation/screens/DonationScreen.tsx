@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -17,19 +16,28 @@ import Input from '../../../components/common/Input';
 import {useTheme} from '../../../context/ThemeContext';
 import {donationSchema} from '../schemas/donationSchema';
 import type {DonationFormValues} from '../schemas/donationSchema';
-import type {DonationPaymentMethod} from '../types/donation';
+import type {
+  DonationFormData,
+  DonationPaymentMethod,
+} from '../types/donation';
 import {createDonation, getDonationCheckout} from '../services/donationApi';
 import {savePendingDonationId} from '../services/donationStorage';
 import uuid from 'react-native-uuid';
-import { DonationPaymentStatus, initializePayUListeners, startPayUPayment } from '../services/payuService';
-import { showToast } from '../../../services/ui/toastService';
-import {DeviceEventEmitter} from 'react-native';
 import {
+  DonationPaymentStatus,
+  initializePayUListeners,
+  PAYMENT_ERROR_EVENT,
   PAYMENT_VERIFIED_EVENT,
+  startPayUPayment,
 } from '../services/payuService';
-import { RootState } from '../../../store/index';
-import { useSelector } from 'react-redux';
-import { useFocusEffect } from '@react-navigation/native';
+import {hasUpiAppInstalled} from '../services/upiApp';
+import {NO_UPI_APP_MESSAGE, NO_UPI_APP_TITLE} from '../services/upiError';
+import {showToast} from '../../../services/ui/toastService';
+import {DeviceEventEmitter} from 'react-native';
+import {useFocusEffect} from '@react-navigation/native';
+import {devLog} from '../../../utils/devLog';
+import {recordError} from '../../../services/monitoring/crashlytics';
+import type {RootStackNavigationProp} from '../../../types/navigation';
 
 
 const PRESET_AMOUNTS = [50, 100, 200, 500, 1000];
@@ -43,9 +51,12 @@ const PAYMENT_METHODS: {
   {value: 'netbanking', label: 'Net Banking'},
 ];
 
-const Donation = ({navigation}) => {
+type DonationProps = {
+  navigation?: Pick<RootStackNavigationProp, 'replace'>;
+};
+
+const Donation = ({navigation}: DonationProps) => {
   const {theme} = useTheme();
-  const user = useSelector((state: RootState) => state.auth.user);
   const isDark = theme === 'dark';
 
   const {
@@ -53,6 +64,7 @@ const Donation = ({navigation}) => {
     handleSubmit,
     setValue,
     watch,
+    getValues,
     reset,
     formState: {errors},
   } = useForm<DonationFormValues>({
@@ -75,7 +87,7 @@ const Donation = ({navigation}) => {
 
 
     useEffect(() => {
-      console.log("useEffect running")
+      devLog('PayU listeners initialized');
       return initializePayUListeners();
     }, []);
 
@@ -83,8 +95,8 @@ const Donation = ({navigation}) => {
 useEffect(() => {
   const subscription = DeviceEventEmitter.addListener(
     PAYMENT_VERIFIED_EVENT,
-    (status: DonationPaymentStatus) => {
-      console.log('Donation payment verified event:', status);
+    async (status: DonationPaymentStatus) => {
+      devLog('Donation payment verified event', {status});
 
       if (status === 'success') {
         inFlight.current = false;
@@ -95,12 +107,24 @@ useEffect(() => {
           phone: '',
           method: 'all',
         });
-        navigation.replace('DonationSuccess');
+        navigation?.replace('DonationSuccess');
         return;
       }
 
       if (status === 'failed') {
         inFlight.current = false;
+
+        if (
+          getValues('method') === 'upi' &&
+          !(await hasUpiAppInstalled())
+        ) {
+          showToast({
+            type: 'error',
+            title: NO_UPI_APP_TITLE,
+            message: NO_UPI_APP_MESSAGE,
+          });
+          return;
+        }
 
         showToast({
           type: 'error',
@@ -122,6 +146,8 @@ useEffect(() => {
       }
 
       if (status === 'pending') {
+        inFlight.current = false;
+
         showToast({
           type: 'info',
           title: 'Payment Pending',
@@ -133,7 +159,19 @@ useEffect(() => {
   );
 
   return () => subscription.remove();
-}, [navigation]);
+}, [navigation, reset, getValues]);
+
+useEffect(() => {
+  const subscription = DeviceEventEmitter.addListener(
+    PAYMENT_ERROR_EVENT,
+    ({title, message}: {title: string; message: string}) => {
+      inFlight.current = false;
+      showToast({type: 'error', title, message});
+    },
+  );
+
+  return () => subscription.remove();
+}, []);
 
 useFocusEffect(
   useCallback(() => {
@@ -157,66 +195,75 @@ useFocusEffect(
 
     const handleDonate = async (data: DonationFormValues) => {
       if (inFlight.current) {
-        console.log('Donation already in progress');
+        devLog('Donation already in progress');
         return;
       }
-    
+
       inFlight.current = true;
-    
-      console.log('HANDLE DONATE CALLED:', new Date().toISOString());
+
+      devLog('HANDLE DONATE CALLED', {at: new Date().toISOString()});
       try {
         setIsSubmitting(true);
-    
+
+        if (data.method === 'upi' && !(await hasUpiAppInstalled())) {
+          inFlight.current = false;
+          showToast({
+            type: 'error',
+            title: NO_UPI_APP_TITLE,
+            message: NO_UPI_APP_MESSAGE,
+          });
+          return;
+        }
+
         const idempotencyKey = uuid.v4() as string;
 
-        console.log("...data", data, idempotencyKey)
+        devLog('Donation form submitted', {idempotencyKey});
 
-        const requestCreateDonation = {
+        const requestCreateDonation: DonationFormData & {
+          platform: 'app';
+          idempotencyKey: string;
+        } = {
           ...data,
-          method: 'all',
           platform: 'app',
           idempotencyKey,
-        }
-        console.log("requestCreateDonation", requestCreateDonation)
-    
+        };
+        devLog('Creating donation', {
+          platform: requestCreateDonation.platform,
+        });
+
         const response = await createDonation(requestCreateDonation);
-    
+
         await savePendingDonationId(response.id);
-    
+
         const checkoutResponse = await getDonationCheckout(response.id);
-        console.log('txnid:', JSON.stringify(checkoutResponse.checkout.fields.txnid));
-console.log('txnid type:', typeof checkoutResponse.checkout.fields.txnid);
-console.log('txnid length:', checkoutResponse.checkout.fields.txnid);
-console.log(
-  'txnid has whitespace:',
-  typeof checkoutResponse.checkout.fields.txnid === 'string' && /\s/.test(checkoutResponse.checkout.fields.txnid),
-);
-        console.log('Donation ID:', response.id);
-console.log(
-  'PayU txnid:',
-  checkoutResponse.checkout.fields.txnid,
-);
-    
-        console.log('PayU SURL:', checkoutResponse.checkout.fields.surl);
-console.log('PayU FURL:', checkoutResponse.checkout.fields.furl);
-console.log('PayU Fields:', checkoutResponse.checkout.fields);
-    
-        await startPayUPayment(checkoutResponse.checkout.fields, response.id,);
-    
-        console.log('Donation created:', response);
+        devLog('Checkout fields received', {
+          donationId: response.id,
+          txnid: checkoutResponse?.checkout?.fields?.txnid,
+        });
+
+        await startPayUPayment(
+          checkoutResponse.checkout.fields,
+          response.id,
+        );
+
+        devLog('Donation created', {id: response.id});
       } catch (error) {
-        console.error('Donation creation failed:', error);
-        console.log('Donation/checkout catch fired');
-        console.error('Donation creation failed:', error);
-      
+        devLog('Donation creation failed', error);
+        recordError(
+          error instanceof Error
+            ? error
+            : new Error('Donation creation failed'),
+          'Donation creation failed',
+        );
+
         inFlight.current = false;
-      
+
         showToast({
           type: 'error',
           title: 'Donation Failed',
           message: 'Unable to create the donation. Please try again.',
         });
-      }finally {
+      } finally {
         setIsSubmitting(false);
       }
     };
@@ -324,7 +371,7 @@ console.log('PayU Fields:', checkoutResponse.checkout.fields);
         <Controller
           control={control}
           name="amount"
-          render={({field: {onChange, value}}) => (
+          render={({field: {value}}) => (
             <Input
               label="Custom Amount"
               value={value === 50 ? '' : String(value ?? '')}
@@ -464,7 +511,9 @@ console.log('PayU Fields:', checkoutResponse.checkout.fields);
         {/* Donate */}
         <Pressable
   disabled={isSubmitting}
-  onPress={handleSubmit(handleDonate)}
+  onPress={() => {
+    handleSubmit(handleDonate)();
+  }}
   style={[
     styles.donateButton,
     {
@@ -502,6 +551,10 @@ console.log('PayU Fields:', checkoutResponse.checkout.fields);
 
 const styles = StyleSheet.create({
   safeArea: {
+    flex: 1,
+  },
+
+  keyboardAvoidingView: {
     flex: 1,
   },
 

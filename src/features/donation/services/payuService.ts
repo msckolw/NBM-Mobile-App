@@ -1,26 +1,20 @@
 import PayUBizSdk from 'payu-non-seam-less-react';
-import { DeviceEventEmitter } from 'react-native';
-import { getDonationStatus, getDonationStatusByTxnid, cancelDonation} from './donationApi';
-import { showToast } from '../../../services/ui/toastService';
-import DeviceInfo from 'react-native-device-info';
-
+import {DeviceEventEmitter} from 'react-native';
+import {
+  cancelDonation,
+  getDonationStatus,
+  getDonationStatusByTxnid,
+} from './donationApi';
+import {ENV} from '../../../config/env';
+import {devLog} from '../../../utils/devLog';
+import {isNoUpiAppError, NO_UPI_APP_MESSAGE, NO_UPI_APP_TITLE} from './upiError';
+import type {PayUCheckoutFields} from '../types/donation';
 
 let currentDonationId: string | null = null;
 let payUListenersInitialized = false;
 export const PAYMENT_VERIFIED_EVENT = 'PAYMENT_VERIFIED';
-export type PayUPaymentParams = {
-  key: string;
-  txnid: string;
-  amount: string;
-  productinfo: string;
-  firstname: string;
-  email: string;
-  phone: string;
-  surl: string;
-  furl: string;
-  hash: string;
-  [key: string]: string;
-};
+export const PAYMENT_ERROR_EVENT = 'PAYMENT_ERROR';
+export type PayUPaymentParams = PayUCheckoutFields;
 
 export type DonationPaymentStatus =
   | 'success'
@@ -37,24 +31,6 @@ export const startPayUPayment = async (
   donationId: string,
 ) => {
   currentDonationId = donationId;
-  const uniqueId = await DeviceInfo.getUniqueId();
-
-  // const paymentObject = {
-  //   payUPaymentParams: {
-  //     ...paymentParams,
-  //     android_surl: paymentParams.surl,
-  //     android_furl: paymentParams.furl,
-  //     // userCredential: `${paymentParams.key}:${uniqueId}`,
-  //     userCredential: `${paymentParams.key}:${paymentParams.email}`,
-  //   },
-  // };
-
-  // console.log(
-  //   'PayU payment object:',
-  //   JSON.stringify(paymentObject, null, 2),
-  // );
-
-  // PayUBizSdk.openCheckoutScreen(paymentObject);
 
   const paymentObject = {
     payUPaymentParams: {
@@ -65,6 +41,7 @@ export const startPayUPayment = async (
       firstName: paymentParams.firstname,
       email: paymentParams.email,
       phone: paymentParams.phone,
+      environment: ENV.PAYU_ENVIRONMENT,
       android_surl: paymentParams.surl,
       android_furl: paymentParams.furl,
       ios_surl: paymentParams.surl,
@@ -74,17 +51,9 @@ export const startPayUPayment = async (
     },
   };
   
-  console.log('=== SDK PARAMS ===');
-  console.log(
-    'transactionId:',
-    paymentObject.payUPaymentParams.transactionId,
-  );
-  console.log(
-    'transactionId length:',
-    paymentObject.payUPaymentParams.transactionId.length,
-  );
-  
-  console.log('Opening PayU CheckoutPro');
+  devLog('Opening PayU CheckoutPro', {
+    transactionId: paymentObject.payUPaymentParams.transactionId,
+  });
   PayUBizSdk.openCheckoutScreen(paymentObject);
 };
 
@@ -95,10 +64,7 @@ const pollDonationStatus = async (donationId: string) => {
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const status = await getDonationStatus(donationId);
 
-    console.log(
-      `Donation payment status (attempt ${attempt + 1}):`,
-      status,
-    );
+    devLog(`Donation payment status (attempt ${attempt + 1})`, status);
 
     if (status.status !== 'pending') {
       return status;
@@ -111,189 +77,210 @@ const pollDonationStatus = async (donationId: string) => {
 };
 
 
-export const initializePayUListeners = ( onPaymentVerified?: (status: DonationPaymentStatus) => void,) => {
+export const initializePayUListeners = () => {
   if (payUListenersInitialized) {
     return () => {};
   }
   
   payUListenersInitialized = true;
+
   const subscriptions = [
     DeviceEventEmitter.addListener('generateHash', async data => {
-      console.log('PayU generateHash:', data);
-    
+      const hashName = data?.hashName;
+      const hashString = data?.hashString;
+
+      devLog('PayU generateHash', {
+        hashName,
+        fields: Object.keys(data ?? {}),
+      });
+
+      if (
+        typeof hashName !== 'string' ||
+        typeof hashString !== 'string' ||
+        !hashString
+      ) {
+        devLog('PayU hash generation skipped', {hashName});
+        return;
+      }
+
       try {
-        // const hashString =
-        // data.hashName === 'get_sdk_configuration' ||
-        // data.hashName === 'get_all_offer_details' ||
-        // data.hashName === 'quickPayEvent'
-        //   ? `0BPUp0|${data.hashName}|default|`
-        //   : data.hashString;
+        // Sign the exact bytes PayU supplied. Rebuilding auxiliary strings
+        // produces a hash for a different input and CheckoutPro returns 5019.
+        const hashRequest: {
+          hashName: string;
+          hashString: string;
+          hashType?: string;
+          postSalt?: string;
+        } = {hashName, hashString};
 
+        if (typeof data.hashType === 'string' && data.hashType) {
+          hashRequest.hashType = data.hashType;
+        }
+        if (typeof data.postSalt === 'string' && data.postSalt) {
+          hashRequest.postSalt = data.postSalt;
+        }
 
-          const hashRequest = {
-            hashName: data.hashName,
-            hashString: data.hashString,
-          };
-          
-          console.log('PayU hash request:', hashRequest);
-          
-          const response = await PayUBizSdk.makeHttpRequest(
-            'https://thenbm-329287861933.asia-south1.run.app/api/payments/payu/hash',
-            'POST',
-            JSON.stringify(hashRequest),
-            {
-              'Content-Type': 'application/json',
-            },
-          );
-    
-        console.log('PayU hash response:', response);
-    
+        devLog('PayU hash request', {hashName});
+
+        const response = await PayUBizSdk.makeHttpRequest(
+          `${ENV.API_BASE_URL}/payments/payu/hash`,
+          'POST',
+          JSON.stringify(hashRequest),
+          {
+            'Content-Type': 'application/json',
+          },
+        );
+
+        devLog('PayU hash response received', {hashName});
+
         const parsedResponse =
           typeof response === 'string'
             ? JSON.parse(response)
             : response;
-    
-        const hash = parsedResponse?.[data.hashName];
-    
+
+        const hash = parsedResponse?.[hashName];
+
         if (!hash) {
-          console.error(
-            `PayU hash missing for "${data.hashName}"`,
-            parsedResponse,
-          );
+          devLog('PayU hash missing for command', {hashName});
           return;
         }
-    
+
         PayUBizSdk.hashGenerated({
-          [data.hashName]: hash,
+          [hashName]: hash,
         });
       } catch (error) {
-        console.error('PayU hash generation failed:', error);
+        devLog('PayU hash generation failed', error);
       }
     }),
 
     DeviceEventEmitter.addListener('onPaymentSuccess', async data => {
-      console.log('PayU success:', data);
+      devLog('PayU success callback received');
 
-  let payuResponse: any;
+      let payuResponse: any;
 
-  try {
-    payuResponse =
-      typeof data?.payuResponse === 'string'
-        ? JSON.parse(data.payuResponse)
-        : data?.payuResponse;
-  } catch (error) {
-    console.error('Failed to parse PayU response:', error);
-    return;
-  }
+      try {
+        payuResponse =
+          typeof data?.payuResponse === 'string'
+            ? JSON.parse(data.payuResponse)
+            : data?.payuResponse;
+      } catch (error) {
+        devLog('Failed to parse PayU response:', error);
+        return;
+      }
 
-  const txnid = payuResponse?.txnid;
+      const txnid = payuResponse?.txnid;
 
-  if (!txnid) {
-    console.error('PayU success callback missing txnid', data);
-    return;
-  }
+      if (!txnid) {
+        devLog('PayU success callback missing txnid');
+        return;
+      }
 
-  console.log('PayU payment success, verifying txnid:', txnid);
-    
+      devLog('PayU payment success, verifying txnid', {txnid});
+
       try {
         // First, resolve the transaction to our donation.
         const initialStatus = await getDonationStatusByTxnid(txnid);
-    
-        console.log('Initial verified payment status:', initialStatus);
-    
+
+        devLog('Initial verified payment status', {
+          status: initialStatus?.status,
+        });
+
         if (initialStatus.status !== 'pending') {
-          console.log(
-            'Final donation payment status:',
-            initialStatus.status,
-          );
-          // onPaymentVerified?.(initialStatus.status);
+          devLog('Final donation payment status', {
+            status: initialStatus.status,
+          });
           DeviceEventEmitter.emit(
             PAYMENT_VERIFIED_EVENT,
             initialStatus.status,
           );
           return;
         }
-    
+
         // Payment is still pending — poll using donationId.
         const finalStatus = await pollDonationStatus(
           initialStatus.donationId,
         );
-    
+
         if (!finalStatus) {
-          console.log(
-            'Donation payment status still pending after polling',
-          );
-          // onPaymentVerified?.('pending');
+          devLog('Donation payment status still pending after polling');
           DeviceEventEmitter.emit(
             PAYMENT_VERIFIED_EVENT,
             'pending',
           );
           return;
         }
-    
+
         if (finalStatus.status === 'success') {
-          console.log('Donation payment verified successfully');
-          // onPaymentVerified?.('success');
+          devLog('Donation payment verified successfully');
           DeviceEventEmitter.emit(
             PAYMENT_VERIFIED_EVENT,
             'success',
           );
         } else if (finalStatus.status === 'failed') {
-          console.log('Donation payment verification failed');
-          // onPaymentVerified?.('failed');
+          devLog('Donation payment verification failed');
           DeviceEventEmitter.emit(
             PAYMENT_VERIFIED_EVENT,
             'failed',
           );
         }
       } catch (error) {
-        console.error(
-          'Donation payment verification failed:',
-          error,
+        devLog('Donation payment verification failed', error);
+        DeviceEventEmitter.emit(
+          PAYMENT_VERIFIED_EVENT,
+          'pending',
         );
-
-  DeviceEventEmitter.emit(
-    PAYMENT_VERIFIED_EVENT,
-    'pending',
-  );
       }
     }),
     DeviceEventEmitter.addListener(
       'onPaymentFailure',
       async data => {
-        console.log('PayU failure:', data);
-    
+        devLog('PayU failure callback received', data ?? {});
+
+        if (isNoUpiAppError(data)) {
+          devLog('PayU failure was caused by a missing UPI app');
+
+          if (currentDonationId) {
+            try {
+              await cancelDonation(currentDonationId);
+            } catch (error) {
+              devLog('Failed to cancel donation after no-UPI-app failure', error);
+            }
+          }
+
+          DeviceEventEmitter.emit(PAYMENT_ERROR_EVENT, {
+            title: NO_UPI_APP_TITLE,
+            message: NO_UPI_APP_MESSAGE,
+          });
+          return;
+        }
+
         if (!currentDonationId) {
-          console.error(
+          devLog(
             'Cannot cancel failed donation: current donation ID is missing',
           );
-    
+
           DeviceEventEmitter.emit(
             PAYMENT_VERIFIED_EVENT,
             'failed',
           );
-    
+
           return;
         }
-    
+
         try {
           await cancelDonation(currentDonationId);
-    
-          console.log(
-            'Failed donation cancelled successfully:',
-            currentDonationId,
-          );
-    
+
+          devLog('Failed donation cancelled successfully', {
+            donationId: currentDonationId,
+          });
+
           DeviceEventEmitter.emit(
             PAYMENT_VERIFIED_EVENT,
             'failed',
           );
         } catch (error) {
-          console.error(
-            'Failed to cancel donation after PayU failure:',
-            error,
-          );
-    
+          devLog('Failed to cancel donation after PayU failure', error);
+
           DeviceEventEmitter.emit(
             PAYMENT_VERIFIED_EVENT,
             'failed',
@@ -304,13 +291,11 @@ export const initializePayUListeners = ( onPaymentVerified?: (status: DonationPa
 
     DeviceEventEmitter.addListener(
       'onPaymentCancel',
-      async data => {
-        console.log('PayU cancelled:', data);
+      async () => {
+        devLog('PayU cancel callback received');
     
         if (!currentDonationId) {
-          console.error(
-            'Cannot cancel donation: current donation ID is missing',
-          );
+          devLog('Cannot cancel donation: current donation ID is missing');
     
           DeviceEventEmitter.emit(
             PAYMENT_VERIFIED_EVENT,
@@ -323,18 +308,17 @@ export const initializePayUListeners = ( onPaymentVerified?: (status: DonationPa
         try {
           await cancelDonation(currentDonationId);
     
-          console.log(
-            'Donation cancelled successfully:',
-            currentDonationId,
-          );
+          devLog('Donation cancelled successfully', {
+            donationId: currentDonationId,
+          });
     
           DeviceEventEmitter.emit(
             PAYMENT_VERIFIED_EVENT,
             'cancelled',
           );
         } catch (error) {
-          console.error(
-            'Failed to cancel donation after PayU cancellation:',
+          devLog(
+            'Failed to cancel donation after PayU cancellation',
             error,
           );
     
@@ -347,19 +331,33 @@ export const initializePayUListeners = ( onPaymentVerified?: (status: DonationPa
     ),
 
     DeviceEventEmitter.addListener('onError', async data => {
-      console.log(
-        '🔥 PAYU ON ERROR:',
-        JSON.stringify(data, null, 2),
-      );
-    
+      devLog('PayU onError', data ?? {});
+
+      if (isNoUpiAppError(data)) {
+        devLog('PayU reported that no UPI app is available');
+
+        if (currentDonationId) {
+          try {
+            await cancelDonation(currentDonationId);
+          } catch (error) {
+            devLog('Failed to cancel donation after no-UPI-app error', error);
+          }
+        }
+
+        DeviceEventEmitter.emit(PAYMENT_ERROR_EVENT, {
+          title: NO_UPI_APP_TITLE,
+          message: NO_UPI_APP_MESSAGE,
+        });
+        return;
+      }
+
       if (data?.errorCode === '5019' && currentDonationId) {
         try {
           const status = await getDonationStatus(currentDonationId);
     
-          console.log(
-            'Donation status after PayU 5019:',
-            status,
-          );
+          devLog('Donation status after PayU 5019', {
+            status: status?.status,
+          });
     
           if (status.status === 'success') {
             DeviceEventEmitter.emit(
@@ -383,10 +381,7 @@ export const initializePayUListeners = ( onPaymentVerified?: (status: DonationPa
           );
           return;
         } catch (error) {
-          console.error(
-            'Failed to verify donation after PayU 5019:',
-            error,
-          );
+          devLog('Failed to verify donation after PayU 5019', error);
     
           DeviceEventEmitter.emit(
             PAYMENT_VERIFIED_EVENT,

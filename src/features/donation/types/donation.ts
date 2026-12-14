@@ -20,3 +20,16 @@ export type DonationTransaction = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type PayUCheckoutFields = {
+  key: string;
+  txnid: string;
+  amount: string;
+  productinfo: string;
+  firstname: string;
+  email: string;
+  phone: string;
+  surl: string;
+  furl: string;
+  hash: string;
+};

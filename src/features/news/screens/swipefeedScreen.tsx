@@ -1,21 +1,19 @@
-import { useEffect, useState } from "react";
-import { View, FlatList, Dimensions, ActivityIndicator } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { View, FlatList, ActivityIndicator } from "react-native";
 import { getNews } from "../../../api/news";
 import NewsCard from "../components/NewsCard";
 import { devLog } from "../../../utils/devLog";
 
 
-const { height } = Dimensions.get("window");
-
 export default function SwipeFeedScreen() {
-  const [articles, setArticles] = useState([]);
+  const [articles, setArticles] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
   devLog("ArticlesFromSwipe:", articles)
 
-  const loadNews = async () => {
+  const loadNews = useCallback(async () => {
     try {
       const response = await getNews(page);
       devLog("API_RESPONSE:", response);
@@ -26,11 +24,11 @@ export default function SwipeFeedScreen() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [page]);
 
   useEffect(() => {
     loadNews();
-  }, [page]);
+  }, [loadNews]);
 
   const loadMore = () => {
     if (page < totalPages) {
@@ -46,11 +44,9 @@ export default function SwipeFeedScreen() {
     );
   }
 
-  const renderItem = (item:any)=> {
-    return (
-        <NewsCard article = {item}/>
-    )
-}
+  const renderItem = ({item}: {item: any}) => {
+    return <NewsCard article={item} />;
+  };
 
   return (
     <FlatList

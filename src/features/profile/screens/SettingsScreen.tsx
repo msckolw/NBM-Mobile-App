@@ -1,29 +1,29 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, Switch, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, Switch } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import useAndroidBackHandler from '../../../hooks/useAndroidBackHandler';
 import { useTheme } from '../../../context/ThemeContext';
+import type {RootStackNavigationProp} from '../../../types/navigation';
 
 const Settings = () => {
   useAndroidBackHandler();
-  const navigation = useNavigation();
+  const navigation = useNavigation<RootStackNavigationProp>();
 
   const {theme, toggleTheme} = useTheme();
 
 
   const isDark = theme === 'dark';
 
-  const backgroundColor = isDark ? '#000' : '#fff';
   const rowBackground = isDark ? '#1A1A1A' : '#F5F5F5';
   const textColor = isDark ? '#fff' : '#000';
   const secondaryColor = isDark ? '#aaa' : '#666';
   const iconColor = isDark ? '#fff' : '#222';
 
   const openWebView = (url: string, title: string) => {
-    navigation.navigate('WebViewScreen' as never, {url, title} as never);
+    navigation.navigate('WebViewScreen', {url, title});
   };
 
   return (

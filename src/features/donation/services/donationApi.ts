@@ -1,5 +1,5 @@
 import paymentClient from './paymentClient';
-import type {DonationFormData} from '../types/donation';
+import type {DonationFormData, PayUCheckoutFields} from '../types/donation';
 
 export type CreateDonationResponse = {
   id: string;
@@ -7,7 +7,7 @@ export type CreateDonationResponse = {
 
 export type DonationCheckoutResponse = {
   checkout: {
-    fields: Record<string, string>;
+    fields: PayUCheckoutFields;
   };
 };
 

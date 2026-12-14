@@ -1,12 +1,5 @@
 import React from 'react';
-import {
-  Modal,
-  Pressable,
-  Text,
-  View,
-  ActivityIndicator,
-  StyleSheet,
-} from 'react-native';
+import {Modal, Pressable, Text, ActivityIndicator} from 'react-native';
 
 type AuthRequiredModalProps = {
   visible: boolean;
@@ -115,75 +108,3 @@ export default function AuthRequiredModal({
     </Modal>
   );
 }
-
-
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-  },
-
-  container: {
-    width: '100%',
-    maxWidth: 400,
-    backgroundColor: '#fff',
-    borderRadius: 20,
-    padding: 24,
-    alignItems: 'center',
-  },
-
-  icon: {
-    fontSize: 32,
-    marginBottom: 12,
-  },
-
-  title: {
-    fontSize: 21,
-    fontWeight: '700',
-    color: '#111',
-    textAlign: 'center',
-  },
-
-  description: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: '#666',
-    textAlign: 'center',
-    marginTop: 8,
-    marginBottom: 22,
-  },
-
-  googleButton: {
-    width: '100%',
-    backgroundColor: '#1D3C75',
-    paddingVertical: 14,
-    borderRadius: 999,
-    alignItems: 'center',
-  },
-
-  googleButtonText: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-
-  cancelButton: {
-    marginTop: 14,
-    paddingVertical: 10,
-  },
-
-  cancelText: {
-    color: '#666',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  errorText: {
-    color: '#D32F2F',
-    fontSize: 13,
-    textAlign: 'center',
-    marginBottom: 12,
-  },
-});

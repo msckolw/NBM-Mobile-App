@@ -1,14 +1,10 @@
 import axios from 'axios';
-import { store } from '../store';
-import { devLog } from "../utils/devLog";
-import {getCurrentNetworkInfo, getNetworkInfo, initializeNetworkMonitoring } from '../services/network/networkInfo';
-import { tokenService } from '../services/auth/tokenService';
+import {devLog, redactSensitive} from '../utils/devLog';
+import {tokenService} from '../services/auth/tokenService';
+import {ENV} from '../config/env';
 
-
-const baseURL = 'https://nobiasmedia.onrender.com/api';
-const timeOut = 10000;
-
-const requestStartTimes = new WeakMap<object, number>();
+const baseURL = ENV.API_BASE_URL;
+const timeOut = 15000;
 
 const api = axios.create({
     baseURL,
@@ -17,39 +13,14 @@ const api = axios.create({
   });
 
   api.interceptors.request.use(async config => {
-    const network = await initializeNetworkMonitoring();
-
-    if (
-      !network.isConnected ||
-      network.isInternetReachable === false
-    ) {
-      const error = new Error('You are not connected to the internet.');
-      error.name = 'NETWORK_UNAVAILABLE';
-      throw error;
-    }
-  
-  
     const token = tokenService.getAccessToken();
 
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
   
-    const safeHeaders = {...config.headers};
-    delete safeHeaders.Authorization;
-  
-    let safeData = config.data;
-  
-    if (typeof safeData === 'object' && safeData !== null) {
-      safeData = {...safeData};
-  
-      // Never log authentication credentials
-      delete safeData.accessToken;
-      delete safeData.access_token;
-      delete safeData.idToken;
-      delete safeData.token;
-      delete safeData.password;
-    }
+    const safeHeaders = redactSensitive({...config.headers});
+    const safeData = redactSensitive(config.data);
   
     devLog('========== API REQUEST ==========');
     devLog('method:', config.method?.toUpperCase());
@@ -58,12 +29,11 @@ const api = axios.create({
     devLog('body:', safeData);
     devLog('=================================');
   
-requestStartTimes.set(config, Date.now());
-
     return config;
   });
 
-  const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+  const sleep = (ms: number) =>
+    new Promise<void>(resolve => setTimeout(() => resolve(), ms));
 const MAX_RETRIES = 2;
 
 api.interceptors.response.use(
@@ -75,8 +45,7 @@ api.interceptors.response.use(
     const retryable =
       config &&
       config.method === 'get' &&
-      error?.name !== 'NETWORK_UNAVAILABLE' &&
-      (!error.response || [502, 503, 504].includes(status));
+      (!error.response || [408, 429, 500, 502, 503, 504].includes(status));
 
     if (retryable) {
       config.__retryCount = (config.__retryCount ?? 0) + 1;

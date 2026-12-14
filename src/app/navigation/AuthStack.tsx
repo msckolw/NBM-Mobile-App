@@ -2,9 +2,9 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import LoginScreen from '../../features/auth/screens/LoginScreen';
 import RegisterScreen from '../../features/auth/screens/RegisterScreen';
+import type {RootStackParamList} from '../../types/navigation';
 
-const Stack = createNativeStackNavigator();
-const PlaceholderScreen = () => null;
+const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function AuthStack() {
     return (

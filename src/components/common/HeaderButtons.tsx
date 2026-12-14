@@ -2,9 +2,10 @@ import React from "react";
 import { View, Pressable } from "react-native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import { useNavigation } from "@react-navigation/native";
+import type {AppNavigationProp} from '../../types/navigation';
 
 export default function HeaderButtons() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<AppNavigationProp>();
 
   return (
     <View style={{ flexDirection: "row", gap: 16, paddingRight: 12 }}>

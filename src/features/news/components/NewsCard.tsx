@@ -1,38 +1,29 @@
-import React,{ useCallback, useState }from 'react';
-import {
-  View,
-  Text,
-  Image,
-  StyleSheet,
-  TouchableOpacity,
-  Share,
-  Alert,
-} from 'react-native';
+import React, {useCallback, useEffect, useState} from 'react';
+import {View, Text, StyleSheet, TouchableOpacity, Share} from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
-import { useSelector, useDispatch } from 'react-redux';
+import {useSelector, useDispatch} from 'react-redux';
 
-import { timeAgo } from '../../../utils/timeAgo';
-import { type RootState, type AppDispatch, store } from '../../../store';
-import { setAuth } from '../../auth/store/authslice';
-import { signInToBackendWithGoogle } from '../../../api/auth';
-import { signInWithGoogle } from '../../../services/auth/googleAuth';
+import {timeAgo} from '../../../utils/timeAgo';
+import {type RootState, type AppDispatch, store} from '../../../store';
 import AuthRequiredModal from '../../../features/auth/components/AuthRequiredModal';
-import { log, setUserId } from '../../../services/monitoring/crashlytics';
+import {log, setUserId} from '../../../services/monitoring/crashlytics';
 import {logEvent} from '../../../services/monitoring/analytics';
-import { devLog } from "../../../utils/devLog";
+import {devLog} from '../../../utils/devLog';
 import {toggleBookmark} from '../../bookmarks/store/bookmarkSlice';
 import FastImage from '@d11/react-native-fast-image';
-import { GoogleSignin } from '@react-native-google-signin/google-signin';
-import { showToast } from '../../../services/ui/toastService';
-import { authService } from '../../../services/auth/authService';
-import { googleLoginService } from '../../../services/auth/googleLoginService';
+import {showToast} from '../../../services/ui/toastService';
+import {googleLoginService} from '../../../services/auth/googleLoginService';
+import {
+  getDetailImageUrl,
+  getFeedImageUrl,
+  type ArticleImageSource,
+} from '../../../utils/imageUrl';
 
 
-type ArticleLike = {
+type ArticleLike = ArticleImageSource & {
   _id: string;
   title?: string;
   summary?: string;
-  imageUrl?: string;
   category?: string;
   createdAt?: string;
 };
@@ -67,22 +58,33 @@ const  NewsCard = ({
 }: NewsCardProps) =>{
   const dispatch = useDispatch<AppDispatch>();
   
-  const { user, isAuthenticated } = useSelector(
-    (state: RootState) => state.auth,
+  const isAuthenticated = useSelector(
+    (state: RootState) => state.auth.isAuthenticated,
   );
   const [pendingBookmark, setPendingBookmark] =
   useState<BookmarkArticle | null>(null);
 
-const [showSuccessMessage, setShowSuccessMessage] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [imageLoading, setImageLoading] = useState(true);
+  const [imageFailed, setImageFailed] = useState(false);
+  const [useOriginalImage, setUseOriginalImage] = useState(false);
 
   const isDark = theme === 'dark';
- 
+  
   const isReadMore = origin === 'ReadMore';
   const useThisArticle: ArticleLike | undefined = isReadMore
     ? article
     : article?.item ?? article;
+  const feedImageUri = getFeedImageUrl(useThisArticle);
+  const originalImageUri = getDetailImageUrl(useThisArticle);
+  const imageUri = useOriginalImage ? originalImageUri : feedImageUri;
+
+  useEffect(() => {
+    setImageFailed(false);
+    setUseOriginalImage(false);
+    setImageLoading(Boolean(feedImageUri));
+  }, [feedImageUri, originalImageUri]);
+
     const bookmarked = useSelector((state: RootState) =>
   state.bookmarks.items.some(item => item._id === useThisArticle?._id),
 );
@@ -95,29 +97,26 @@ const [showSuccessMessage, setShowSuccessMessage] = useState(false);
         _id: useThisArticle._id,
         title: useThisArticle.title ?? '',
         summary: useThisArticle.summary ?? '',
-        imageUrl: useThisArticle.imageUrl ?? '',
+        imageUrl: originalImageUri ?? imageUri ?? '',
         category: useThisArticle.category ?? '',
         createdAt: useThisArticle.createdAt ?? new Date().toISOString(),
       }
     : null;
 
-  if (!useThisArticle?._id) {
-    return null;
-  }
   const handleShare = async () => {
+    if (!bookmarkArticle) {
+      return;
+    }
+
     try {
       await Share.share({
-        title: useThisArticle.title ?? '',
-        message: `${useThisArticle.title ?? ''}\n\n${
-          useThisArticle.summary ?? ''
-        }\n\nRead more: https://www.thenobiasmedia.com/article/${
-          useThisArticle._id
-        }`,
+        title: bookmarkArticle.title,
+        message: `${bookmarkArticle.title}\n\n${bookmarkArticle.summary}\n\nRead more: https://www.thenobiasmedia.com/article/${bookmarkArticle._id}`,
       });
   
       logEvent('article_shared', {
-        article_id: useThisArticle._id,
-        article_title: useThisArticle.title ?? '',
+        article_id: bookmarkArticle._id,
+        article_title: bookmarkArticle.title,
       });
     } catch (err) {
       devLog('Share failed:', err);
@@ -226,7 +225,9 @@ const handleGoogleLogin = useCallback(async () => {
   }
 }, [dispatch, pendingBookmark, origin]);
 
-  
+  if (!useThisArticle?._id) {
+    return null;
+  }
 
   return (
     <View
@@ -237,30 +238,61 @@ const handleGoogleLogin = useCallback(async () => {
     >
       {/* origin = "ReadMore" */}
       <View style={styles.imageContainer}>
-  {imageLoading && (
-    <View
-      style={[
-        styles.imagePlaceholder,
-        {
-          backgroundColor: isDark ? '#2A2A2A' : '#E9E9E9',
-        },
-      ]}
-    />
-  )}
+        {imageUri && !imageFailed ? (
+          <>
+            {imageLoading && (
+              <View
+                style={[
+                  styles.imagePlaceholder,
+                  {
+                    backgroundColor: isDark ? '#2A2A2A' : '#E9E9E9',
+                  },
+                ]}
+              />
+            )}
 
-  <FastImage
-    source={{
-      uri: useThisArticle.imageUrl,
-      priority: FastImage.priority.normal,
-      cache: FastImage.cacheControl.web,
-    }}
-    style={styles.image}
-    resizeMode={FastImage.resizeMode.cover}
-    onLoadStart={() => setImageLoading(true)}
-    onLoad={() => setImageLoading(false)}
-    onError={() => setImageLoading(false)}
-  />
-</View>
+            <FastImage
+              source={{
+                uri: imageUri,
+                priority: FastImage.priority.normal,
+                cache: FastImage.cacheControl.web,
+              }}
+              style={styles.image}
+              resizeMode={FastImage.resizeMode.cover}
+              onLoadStart={() => setImageLoading(true)}
+              onLoad={() => setImageLoading(false)}
+              onError={() => {
+                if (
+                  !useOriginalImage &&
+                  originalImageUri &&
+                  originalImageUri !== feedImageUri
+                ) {
+                  setUseOriginalImage(true);
+                  setImageLoading(true);
+                  return;
+                }
+
+                setImageLoading(false);
+                setImageFailed(true);
+              }}
+            />
+          </>
+        ) : (
+          <View
+            style={[
+              styles.imageFallback,
+              {
+                backgroundColor: isDark ? '#2A2A2A' : '#E9E9E9',
+              },
+            ]}>
+            <Icon
+              name="image-outline"
+              size={32}
+              color={isDark ? '#666666' : '#999999'}
+            />
+          </View>
+        )}
+      </View>
 
       <Text
   style={[
@@ -443,6 +475,11 @@ const styles = StyleSheet.create({
   },
   
   imagePlaceholder: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
+  },
+  imageFallback: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

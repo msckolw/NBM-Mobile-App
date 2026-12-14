@@ -14,3 +14,8 @@
 
 # PayU: legacy Google credentials API
 -dontwarn com.google.android.gms.auth.api.credentials.**
+
+# react-native-config reads the app's generated BuildConfig class through
+# reflection. Without this rule R8 removes it in release builds, so every
+# env value (Google client ID, PayU mode/key, API URL) silently becomes empty.
+-keep class com.nobiasnews.BuildConfig { *; }

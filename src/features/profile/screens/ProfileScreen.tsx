@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
-import { useDispatch, useSelector } from 'react-redux';
-import { AppDispatch, RootState } from '../../../store/index';
+import { useSelector } from 'react-redux';
+import { RootState } from '../../../store/index';
 import { googleLogout } from '../../../services/auth/googleAuth';
 import { devLog } from "../../../utils/devLog";
 import { useTheme } from '../../../context/ThemeContext';
@@ -12,18 +12,18 @@ import { showToast } from '../../../services/ui/toastService';
 import ConfirmationModal from '../../../components/common/ConfirmationModal';
 import { authService } from '../../../services/auth/authService';
 import { googleLoginService } from '../../../services/auth/googleLoginService';
+import type {AppNavigationProp} from '../../../types/navigation';
 
 
 
 
 const Profile = () => {
-  const dispatch = useDispatch<AppDispatch>();
-  const { user, isAuthenticated } = useSelector(
-    (state: RootState) => state.auth,
+  const isAuthenticated = useSelector(
+    (state: RootState) => state.auth.isAuthenticated,
   );
   
   const {theme} = useTheme();
-  const navigation = useNavigation()
+  const navigation = useNavigation<AppNavigationProp>()
   
 
   const [showLogoutModal, setShowLogoutModal] = useState(false);
@@ -74,7 +74,7 @@ const Profile = () => {
         message: 'You have been successfully logged out.',
       });
     } catch (error) {
-      console.error('Logout failed:', error);
+      devLog('Logout failed', error);
   
       showToast({
         type: 'error',

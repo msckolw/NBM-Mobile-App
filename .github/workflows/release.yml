@@ -1,0 +1,73 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  android-release:
+    name: Android signed release bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          # v3 defaults to `packages: tools platform-tools`, but Google no longer
+          # serves the deprecated `tools` package, so `sdkmanager tools` fails.
+          packages: platform-tools
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate release secrets
+        shell: bash
+        run: |
+          test -n "${{ secrets.ENV_PRODUCTION }}"
+          test -n "${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}"
+          test -n "${{ secrets.NBM_RELEASE_KEYSTORE_BASE64 }}"
+          test -n "${{ secrets.NBM_RELEASE_STORE_PASSWORD }}"
+          test -n "${{ secrets.NBM_RELEASE_KEY_PASSWORD }}"
+
+      - name: Write production env file
+        shell: bash
+        run: printf '%s' "${{ secrets.ENV_PRODUCTION }}" > .env.production
+
+      - name: Write Firebase config
+        shell: bash
+        run: printf '%s' "${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}" | base64 --decode > android/app/google-services.json
+
+      - name: Write release keystore
+        shell: bash
+        run: printf '%s' "${{ secrets.NBM_RELEASE_KEYSTORE_BASE64 }}" | base64 --decode > android/app/nbm-release-key.jks
+
+      - name: Build signed release bundle
+        shell: bash
+        env:
+          NBM_RELEASE_STORE_FILE: app/nbm-release-key.jks
+          NBM_RELEASE_STORE_PASSWORD: ${{ secrets.NBM_RELEASE_STORE_PASSWORD }}
+          NBM_RELEASE_KEY_ALIAS: ${{ secrets.NBM_RELEASE_KEY_ALIAS || 'nbm-release' }}
+          NBM_RELEASE_KEY_PASSWORD: ${{ secrets.NBM_RELEASE_KEY_PASSWORD }}
+        run: cd android && ./gradlew bundleRelease --no-daemon
+
+      - name: Upload release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
