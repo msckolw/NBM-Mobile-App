@@ -53,7 +53,11 @@ jobs:
           java-version: '17'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          # v3 defaults to `packages: tools platform-tools`, but Google no longer
+          # serves the deprecated `tools` package, so `sdkmanager tools` fails.
+          packages: platform-tools
 
       - name: Install dependencies
         run: npm ci
