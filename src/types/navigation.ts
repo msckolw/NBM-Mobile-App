@@ -19,7 +19,7 @@ export type RootStackParamList = {
   Settings: undefined;
   Donation: undefined;
   WebViewScreen: {url: string; title?: string};
-  DonationSuccess: undefined;
+  DonationSuccess: {amount?: number} | undefined;
 };
 
 export type TabParamList = {

@@ -79,6 +79,7 @@ const Donation = ({navigation}: DonationProps) => {
     mode: 'onSubmit',
   });
   const inFlight = useRef(false);
+  const submittedAmount = useRef<number | undefined>(undefined);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const amount = watch('amount');
@@ -107,7 +108,9 @@ useEffect(() => {
           phone: '',
           method: 'all',
         });
-        navigation?.replace('DonationSuccess');
+        navigation?.replace('DonationSuccess', {
+          amount: submittedAmount.current,
+        });
         return;
       }
 
@@ -200,6 +203,7 @@ useFocusEffect(
       }
 
       inFlight.current = true;
+      submittedAmount.current = Number(data.amount) || undefined;
 
       devLog('HANDLE DONATE CALLED', {at: new Date().toISOString()});
       try {

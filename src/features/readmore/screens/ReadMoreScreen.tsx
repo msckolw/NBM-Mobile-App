@@ -23,14 +23,14 @@ import {toggleBookmark} from '../../../features/bookmarks/store/bookmarkSlice';
 import { showToast } from '../../../services/ui/toastService';
 import { googleLoginService } from '../../../services/auth/googleLoginService';
 import { styles } from '../../../features/news/screens/Home';
-import {getDetailImageUrl} from '../../../utils/imageUrl';
+import {getDetailImageUrl, getFullImageUrl} from '../../../utils/imageUrl';
 
 
 const toBookmarkArticle = (article: any) => ({
   _id: article._id,
   title: article.title ?? '',
   summary: article.summary ?? '',
-  imageUrl: getDetailImageUrl(article) ?? '',
+  imageUrl: getFullImageUrl(article) ?? getDetailImageUrl(article) ?? '',
   category: article.category ?? '',
   createdAt: article.createdAt ?? new Date().toISOString(),
 });
@@ -50,6 +50,7 @@ const ReadMore = (props: any) => {
 
 const [showAuthModal, setShowAuthModal] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
+  const [useOriginalImage, setUseOriginalImage] = useState(false);
 
   const article = useMemo(() => {
     if (Array.isArray(data)) {
@@ -62,10 +63,13 @@ const [showAuthModal, setShowAuthModal] = useState(false);
     () => getDetailImageUrl(article),
     [article],
   );
+  const fullImageUri = useMemo(() => getFullImageUrl(article), [article]);
+  const imageUri = useOriginalImage ? fullImageUri : detailImageUri;
 
   useEffect(() => {
     setImageFailed(false);
-  }, [detailImageUri]);
+    setUseOriginalImage(false);
+  }, [detailImageUri, fullImageUri]);
 
     useEffect(() => {
     if (!article?._id) {
@@ -306,11 +310,18 @@ const [showAuthModal, setShowAuthModal] = useState(false);
       >
 
         <View style={styles.imageContainer}>
-          {detailImageUri && !imageFailed ? (
+          {imageUri && !imageFailed ? (
             <Image
-              source={{uri: detailImageUri}}
+              source={{uri: imageUri}}
               style={styles.image}
-              onError={() => setImageFailed(true)}
+              resizeMode="cover"
+              onError={() => {
+                if (!useOriginalImage && fullImageUri && fullImageUri !== imageUri) {
+                  setUseOriginalImage(true);
+                  return;
+                }
+                setImageFailed(true);
+              }}
             />
           ) : (
             <View style={styles.imageFallback}>

@@ -43,7 +43,9 @@ const AppStackHeader = ({
 }: NativeStackHeaderProps) => (
   <AppHeader
     title={options.title ?? getDefaultHeaderTitle(route.name)}
-    showBackButton={navigation.canGoBack()}
+    showBackButton={
+      options.headerBackVisible !== false && navigation.canGoBack()
+    }
     onBackPress={() => navigation.goBack()}
   />
 );

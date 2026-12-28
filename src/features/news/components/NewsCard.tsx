@@ -14,8 +14,8 @@ import FastImage from '@d11/react-native-fast-image';
 import {showToast} from '../../../services/ui/toastService';
 import {googleLoginService} from '../../../services/auth/googleLoginService';
 import {
-  getDetailImageUrl,
   getFeedImageUrl,
+  getFullImageUrl,
   type ArticleImageSource,
 } from '../../../utils/imageUrl';
 
@@ -76,7 +76,7 @@ const  NewsCard = ({
     ? article
     : article?.item ?? article;
   const feedImageUri = getFeedImageUrl(useThisArticle);
-  const originalImageUri = getDetailImageUrl(useThisArticle);
+  const originalImageUri = getFullImageUrl(useThisArticle);
   const imageUri = useOriginalImage ? originalImageUri : feedImageUri;
 
   useEffect(() => {

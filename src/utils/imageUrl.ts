@@ -129,9 +129,20 @@ const FEED_IMAGE_FIELDS: ReadonlyArray<keyof ArticleImageSource> = [
   'featuredImage',
 ];
 
-export const getDetailImageUrl = (
+export const getFullImageUrl = (
   article?: ArticleImageSource | null,
 ): string | undefined => pickFirstUrl(article, DETAIL_IMAGE_FIELDS);
+
+export const getDetailImageUrl = (
+  article?: ArticleImageSource | null,
+  width = 1280,
+): string | undefined => {
+  const url = pickFirstUrl(article, DETAIL_IMAGE_FIELDS);
+
+  return url
+    ? toWikimediaThumbnail(url, width, article?.imageMetadata?.width)
+    : undefined;
+};
 
 export const getFeedImageUrl = (
   article?: ArticleImageSource | null,
