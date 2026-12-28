@@ -1,4 +1,4 @@
-import React, {useEffect} from 'react';
+import React, {useEffect, useState} from 'react';
 import {
   StatusBar,
   LogBox,
@@ -29,9 +29,9 @@ if (__DEV__) {
 
 function AppContent() {
   const {theme, isThemeReady} = useTheme();
+  const [isStoreReady, setIsStoreReady] = useState(false);
 
   const isDarkMode = theme === 'dark';
-  
 
   useEffect(() => {
     devLog(
@@ -44,19 +44,36 @@ function AppContent() {
     const unsubscribeNetworkMonitoring = initializeNetworkMonitoring();
     configureGoogleSignIn();
 
-    const init = async () => {
-      try {
-        await BootSplash.hide({fade: true});
-      } catch (error) {
-        devLog('Error hiding boot splash', error);
-      }
-    };
-
-    init();
     return () => {
       unsubscribeNetworkMonitoring();
     };
   }, []);
+
+  useEffect(() => {
+    if (!isThemeReady || !isStoreReady) {
+      return;
+    }
+
+    // Keep the splash visible until real content has committed and drawn a frame,
+    // instead of fading it out over an empty window while loading theme/persist state.
+    let cancelled = false;
+
+    const frameId = requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (cancelled) {
+          return;
+        }
+        BootSplash.hide({fade: true}).catch(error => {
+          devLog('Error hiding boot splash', error);
+        });
+      });
+    });
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frameId);
+    };
+  }, [isThemeReady, isStoreReady]);
 
   if (!isThemeReady) {
     return null;
@@ -64,7 +81,10 @@ function AppContent() {
 
   return (
     <Provider store={store}>
-      <PersistGate loading={null} persistor={persistor}>
+      <PersistGate
+        loading={null}
+        persistor={persistor}
+        onBeforeLift={() => setIsStoreReady(true)}>
      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <GestureHandlerRootView style={{flex: 1}}>
           <StatusBar
